@@ -1,23 +1,359 @@
+/* 여정 v2 — TourAPI (KorService2) 프록시
+ * - 외부 패키지 없이 Vercel Node 서버리스에서 동작 (global fetch 사용)
+ * - 환경변수: TOUR_API_KEY (일반 인증키 Decoding)
+ *
+ * 실측 검증 (KorService2, 2027-01):
+ *   - searchKeyword2: 키워드로 장소/지역 검색, arrange=O(제목순) / arrange=Q(수정일순) 확인
+ *   - locationBasedList2: mapX/mapY/radius/contentTypeId 조회, arrange=Q=수정일순(최신 수정 우선)
+ *   - 카페 분류: cat1/cat2/cat3 파라미터는 KorService2에서 동작하지 않음(결과 0)
+ *     → lclsSystm3=FD050100 (카페/전통찻집) 로 필터 (실측 46건, 성수동 반경 2km)
+ *   - arrange 에는 '인기순' 정렬이 없음 → 대표이미지 보유 + 최근 수정(arrange=Q) 기준으로 정렬
+ *   - TourAPI 에는 진짜 '인기 점수' 필드가 없어, 이미지 유무·최신 수정일·중심 거리로 인기 프록시 점수 계산
+ *
+ * 응답 (신규):
+ *   { ok, items:[{id,n,addr,img,lat,lng,cat,mapUrl}], source:'tourapi'|'fallback', message?,
+ *     region, center:{lat,lng}|null, counts:{spot,food,cafe,play}, total }
+ * 호환:
+ *   - ?q=&cat=all|spot|food|cafe|play (신규)
+ *   - ?city=&spot=&type=12|39 (구버전 호출) → 예전처럼 배열 [{n,img}, ...] 반환
+ */
 const BASE = 'https://apis.data.go.kr/B551011/KorService2/';
-async function call(op, extra) {
-  const p = new URLSearchParams({ serviceKey: process.env.TOUR_API_KEY, MobileOS: 'ETC', MobileApp: 'yeojeong', _type: 'json', numOfRows: 30, ...extra });
-  const j = await (await fetch(BASE + op + '?' + p)).json();
-  return j.response.body.items?.item || [];
+const CATS = ['spot', 'food', 'cafe', 'play'];
+const TIMEOUT_MS = 11000;
+
+/* 카테고리별 조회 스펙 (contentTypeId: 12 명소, 39 맛집, 14/28/15 문화·레포츠·축제) */
+const SPEC = {
+  spot: [{ cat: 'spot', p: { contentTypeId: '12', numOfRows: 24 } }],
+  food: [{ cat: 'food', p: { contentTypeId: '39', numOfRows: 24 } }],
+  cafe: [{ cat: 'cafe', p: { lclsSystm3: 'FD050100', numOfRows: 20 } }],
+  play: [
+    { cat: 'play', p: { contentTypeId: '14', numOfRows: 14 } },
+    { cat: 'play', p: { contentTypeId: '28', numOfRows: 8 } },
+    { cat: 'play', p: { contentTypeId: '15', numOfRows: 8 } },
+  ],
+};
+const ALL_SPEC = [
+  { cat: 'spot', p: { contentTypeId: '12', numOfRows: 18 } },
+  { cat: 'food', p: { contentTypeId: '39', numOfRows: 18 } },
+  { cat: 'cafe', p: { lclsSystm3: 'FD050100', numOfRows: 14 } },
+  { cat: 'play', p: { contentTypeId: '14', numOfRows: 10 } },
+  { cat: 'play', p: { contentTypeId: '28', numOfRows: 6 } },
+  { cat: 'play', p: { contentTypeId: '15', numOfRows: 6 } },
+];
+const LIMIT = { all: { spot: 14, food: 14, cafe: 10, play: 10 }, one: 30 };
+
+/* 관광정보 서버가 응답하지 않을 때 보여줄 최소 내장 목록 (좌표는 대략값) */
+const FALLBACK = {
+  성수동: [
+    ['서울숲', '서울특별시 성동구 뚝섬로 273', 37.5444, 127.0374, 'spot'],
+    ['성수연방', '서울특별시 성동구 성수이로14길 14', 37.5416, 127.0568, 'spot'],
+    ['대림창고 갤러리', '서울특별시 성동구 성수이로 78', 37.5416, 127.0566, 'spot'],
+    ['뚝섬한강공원', '서울특별시 광진구 강변북로 227', 37.5304, 127.0667, 'spot'],
+    ['성수동 카페거리', '서울특별시 성동구 성수동2가', 37.5432, 127.0566, 'cafe'],
+    ['어니언 성수', '서울특별시 성동구 아차산로9길 8', 37.5445, 127.056, 'cafe'],
+    ['성수동 수제화거리', '서울특별시 성동구 성수동2가', 37.5444, 127.0572, 'spot'],
+    ['성수 낙낙', '서울특별시 성동구 아차산로17길 48', 37.5464, 127.0659, 'play'],
+  ],
+  연남동: [
+    ['연남동 공방거리', '서울특별시 마포구 성미산로28길 18', 37.5622, 126.9236, 'spot'],
+    ['경의선숲길', '서울특별시 마포구 연남동', 37.5607, 126.925, 'spot'],
+    ['연남동끝자락길', '서울특별시 마포구 성미산로17길', 37.566, 126.917, 'spot'],
+    ['홍대입구', '서울특별시 마포구 양화로 160', 37.5573, 126.9245, 'play'],
+    ['연남동 카페거리', '서울특별시 마포구 동교로', 37.5615, 126.9235, 'cafe'],
+  ],
+  한남동: [
+    ['한남동 카페거리', '서울특별시 용산구 이태원로', 37.533, 127.006, 'cafe'],
+    ['리움미술관', '서울특별시 용산구 이태원로55길 60-16', 37.5385, 127.004, 'play'],
+    ['한강진 한남공원', '서울특별시 용산구 한남동', 37.5345, 127.0075, 'spot'],
+    ['블루스퀘어', '서울특별시 용산구 한남동 294', 37.5395, 127.0015, 'play'],
+  ],
+  강릉: [
+    ['경포해변', '강원특별자치도 강릉시 창해로 514', 37.8058, 128.909, 'spot'],
+    ['안목커피거리', '강원특별자치도 강릉시 주문진읍 해안로 1609', 37.7715, 128.947, 'cafe'],
+    ['오죽헌', '강원특별자치도 강릉시 율곡로3139번길 24', 37.7795, 128.8794, 'spot'],
+    ['강릉중앙시장', '강원특별자치도 강릉시 금성로 21', 37.7522, 128.8999, 'food'],
+    ['초당순두부마을', '강원특별자치도 강릉시 초당동', 37.7896, 128.913, 'food'],
+    ['정동진', '강원특별자치도 강릉시 강동면 정동진리', 37.6912, 129.0315, 'spot'],
+    ['하슬라아트월드', '강원특별자치도 강릉시 난설헌로 144', 37.7916, 128.9087, 'play'],
+    ['주문진', '강원특별자치도 강릉시 주문진읍', 37.89, 128.828, 'spot'],
+  ],
+  해운대: [
+    ['해운대해수욕장', '부산광역시 해운대구 우동', 35.1587, 129.1604, 'spot'],
+    ['동백섬', '부산광역시 해운대구 우동 710', 35.153, 129.1534, 'spot'],
+    ['달맞이길', '부산광역시 해운대구 달맞이길', 35.1583, 129.171, 'spot'],
+    ['해리단길', '부산광역시 해운대구 우동', 35.1635, 129.1696, 'food'],
+    ['광안리해변', '부산광역시 수영구 광안해변로 219', 35.1531, 129.1187, 'spot'],
+    ['해운대시장', '부산광역시 해운대구 구남로 9', 35.1626, 129.163, 'food'],
+    ['청사포', '부산광역시 해운대구 중동', 35.1598, 129.1877, 'spot'],
+  ],
+  애월: [
+    ['한담해변', '제주특별자치도 제주시 애월읍 한담로', 33.463, 126.317, 'spot'],
+    ['애월해안도로', '제주특별자치도 제주시 애월읍 애월해안로', 33.463, 126.325, 'spot'],
+    ['곽지해수욕장', '제주특별자치도 제주시 애월읍 곽지리', 33.451, 126.306, 'spot'],
+    ['애월 카페거리', '제주특별자치도 제주시 애월읍 애월해안로', 33.4635, 126.33, 'cafe'],
+    ['더럭분교', '제주특별자치도 제주시 애월읍', 33.471, 126.348, 'play'],
+  ],
+  제주: [
+    ['성산일출봉', '제주특별자치도 서귀포시 성산읍 일출로 284-12', 33.4589, 126.9422, 'spot'],
+    ['협재해변', '제주특별자치도 제주시 한림읍 한림로 329-10', 33.3944, 126.2397, 'spot'],
+    ['비자림', '제주특별자치도 제주시 구좌읍 비자숲길 55', 33.483, 126.813, 'spot'],
+    ['동문시장', '제주특별자치도 제주시 관덕로14길 20', 33.5122, 126.5297, 'food'],
+    ['한라산', '제주특별자치도 제주시 1100로 2070-61', 33.3617, 126.5292, 'spot'],
+    ['우도', '제주특별자치도 제주시 우도면', 33.503, 126.95, 'spot'],
+    ['카멜리아힐', '제주특별자치도 서귀포시 안덕면 병악로 166', 33.2888, 126.368, 'play'],
+  ],
+  경주: [
+    ['불국사', '경상북도 경주시 불국로 385', 35.79, 129.332, 'spot'],
+    ['첨성대', '경상북도 경주시 인왕동 839-1', 35.8347, 129.2188, 'spot'],
+    ['동궁과월지', '경상북도 경주시 원화로 102', 35.834, 129.226, 'spot'],
+    ['황리단길', '경상북도 경주시 포석로', 35.837, 129.212, 'food'],
+    ['대릉원', '경상북도 경주시 계림로 65', 35.836, 129.2135, 'spot'],
+    ['국립경주박물관', '경상북도 경주시 일정로 186', 35.829, 129.227, 'play'],
+  ],
+  여수: [
+    ['오동도', '전라남도 여수시 수정동', 34.742, 127.752, 'spot'],
+    ['여수해상케이블카', '전라남도 여수시 돌산로 3600-1', 34.739, 127.745, 'play'],
+    ['낭만포차거리', '전라남도 여수시 종화동', 34.739, 127.748, 'food'],
+    ['향일암', '전라남도 여수시 돌산읍 향일암로 60', 34.699, 127.789, 'spot'],
+    ['이순신광장', '전라남도 여수시 중앙로 74', 34.738, 127.745, 'spot'],
+    ['아르떼뮤지엄 여수', '전라남도 여수시 웅천로 82', 34.758, 127.746, 'play'],
+  ],
+  전주: [
+    ['전주한옥마을', '전북특별자치도 전주시 기린대로 99', 35.814, 127.152, 'spot'],
+    ['경기전', '전북특별자치도 전주시 태조로 44', 35.814, 127.149, 'spot'],
+    ['남부시장', '전북특별자치도 전주시 풍패지관2길 13', 35.815, 127.147, 'food'],
+    ['오목대', '전북특별자치도 전주시 기린대로 55', 35.817, 127.155, 'spot'],
+    ['전동성당', '전북특별자치도 전주시 은행로 30', 35.814, 127.15, 'spot'],
+    ['자만벽화마을', '전북특별자치도 전주시 자만동', 35.81, 127.158, 'spot'],
+  ],
+  속초: [
+    ['영금정', '강원특별자치도 속초시 영금정로', 38.204, 128.6, 'spot'],
+    ['아바이마을', '강원특별자치도 속초시 청호로 122', 38.206, 128.596, 'food'],
+    ['속초관광수산시장', '강원특별자치도 속초시 중앙로 147', 38.204, 128.592, 'food'],
+    ['속초해변', '강원특별자치도 속초시 해오름로 190', 38.19, 128.6, 'spot'],
+    ['설악산 케이블카', '강원특별자치도 속초시 설악산로 1085', 38.173, 128.464, 'play'],
+    ['청초호', '강원특별자치도 속초시 청초호반로', 38.2, 128.59, 'spot'],
+  ],
+};
+
+function mapUrl(name, lat, lng) {
+  return 'https://map.kakao.com/link/map/' + encodeURIComponent(String(name).replace(/[,/]/g, ' ')) + ',' + lat + ',' + lng;
 }
-module.exports = async (req, res) => {
-  const { city = '', spot = '', type = '12' } = req.query;
-  if (!process.env.TOUR_API_KEY) return res.status(503).json([]);
-  if (!city || !spot || city.length > 20 || spot.length > 30 || !['12', '39'].includes(type)) return res.status(400).json([]);
+
+function callTour(op, params) {
+  const key = process.env.TOUR_API_KEY;
+  if (!key) return Promise.reject(new Error('TOUR_API_KEY missing'));
+  const p = new URLSearchParams({ serviceKey: key, MobileOS: 'ETC', MobileApp: 'yeojeong', _type: 'json', ...params });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  return fetch(BASE + op + '?' + p.toString(), { signal: ctrl.signal, headers: { 'User-Agent': 'yeojeong-tour-proxy' } })
+    .then(r => {
+      if (!r.ok) throw new Error('TourAPI HTTP ' + r.status);
+      return r.json();
+    })
+    .then(j => {
+      const h = j && j.response && j.response.header;
+      if (h && h.resultCode && h.resultCode !== '0000') throw new Error('TourAPI ' + h.resultCode + ' ' + (h.resultMsg || ''));
+      const body = (j && j.response && j.response.body) || {};
+      let it = body.items;
+      let items = [];
+      if (Array.isArray(it)) items = it;
+      else if (it && typeof it === 'object' && it.item) items = Array.isArray(it.item) ? it.item : [it.item];
+      return { items, total: Number(body.totalCount || 0) };
+    })
+    .finally(() => clearTimeout(timer));
+}
+
+const median = a => {
+  const s = a.slice().sort((x, y) => x - y);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+};
+
+/* 구·시·동 이름 → 중심 좌표 + 반경 결정 */
+const RADIUS_RULES = [['동', 2500], ['가', 2500], ['읍', 3500], ['면', 3500], ['구', 6000], ['시', 12000]];
+
+async function resolveCenter(q) {
+  const tokens = q.split(/\s+/).filter(Boolean);
+  const tries = [q, ...tokens.slice().reverse().filter(t => t !== q)];
+  const seen = new Set();
+  for (const kw of tries) {
+    if (seen.has(kw)) continue;
+    seen.add(kw);
+    let items = [];
+    try {
+      items = (await callTour('searchKeyword2', { keyword: kw, numOfRows: 10 })).items;
+    } catch (e) {
+      if (/TOUR_API_KEY missing/.test(e.message)) throw e;
+      continue;
+    }
+    let hits = items.filter(x => x && x.title && x.mapx && x.mapy && +x.mapx && +x.mapy);
+    if (!hits.length) continue;
+    if (tokens.length > 1 || kw !== q) {
+      const strict = hits.filter(x => tokens.every(t => (x.addr1 || '').includes(t) || (x.title || '').includes(t)));
+      if (strict.length) hits = strict;
+    }
+    const top = hits.slice(0, 5);
+    const lat = median(top.map(x => +x.mapy));
+    const lng = median(top.map(x => +x.mapx));
+    const addr = top[0].addr1 || '';
+    let anchor = kw.split(/\s+/).pop();
+    const inAddr = tokens.filter(t => addr.includes(t));
+    if (inAddr.length) anchor = inAddr[inAddr.length - 1];
+    let radius = 6000;
+    for (const [suf, r] of RADIUS_RULES) {
+      if (anchor.endsWith(suf) || addr.includes(anchor + suf)) { radius = r; break; }
+    }
+    return { lat: +lat.toFixed(6), lng: +lng.toFixed(6), radius, anchor, matched: kw, sample: addr, areaKey: anchor.replace(/(동|가|읍|면|구|시)$/, '') || anchor };
+  }
+  return null;
+}
+
+function norm(x, cat) {
+  if (!x || !x.title) return null;
+  const lat = +x.mapy, lng = +x.mapx;
+  if (!isFinite(lat) || !isFinite(lng) || !lat || !lng) return null;
+  const title = String(x.title).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+  let img = String(x.firstimage || '').replace(/^http:\/\//, 'https://');
+  if (!/^https:\/\//.test(img)) img = '';
+  const addr = [x.addr1, x.addr2].map(s => String(s || '').trim()).filter(Boolean).join(' ');
+  return {
+    id: String(x.contentid || title),
+    n: title,
+    addr,
+    img,
+    lat,
+    lng,
+    cat,
+    mapUrl: mapUrl(title, lat, lng),
+    _mod: String(x.modifiedtime || ''),
+    _dist: +x.dist || 0,
+    _hit: false,
+  };
+}
+
+/* 인기 프록시 점수: 검색 지역 주소 우선 → 대표이미지 보유 → 최근 수정(arrange=Q) → 중심에서 가까운 순 */
+function rank(a, b) {
+  if (a._hit !== b._hit) return a._hit ? -1 : 1;
+  if (!!b.img !== !!a.img) return b.img ? 1 : -1;
+  if (a._mod !== b._mod) return a._mod < b._mod ? 1 : -1;
+  return a._dist - b._dist;
+}
+
+function finish(list) {
+  return list.map(({ _mod, _dist, _hit, ...p }) => p);
+}
+
+async function searchByQuery(q, cat) {
+  const center = await resolveCenter(q);
+  if (!center) return { center: null, items: [], counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 };
+  const spec = cat === 'all' ? ALL_SPEC : SPEC[cat];
+  const results = await Promise.all(spec.map(s =>
+    callTour('locationBasedList2', {
+      mapX: center.lng, mapY: center.lat, radius: center.radius, arrange: 'Q', ...s.p,
+    }).then(r => ({ cat: s.cat, items: r.items })).catch(() => ({ cat: s.cat, items: null }))
+  ));
+  if (results.every(r => r.items === null)) throw new Error('TourAPI locationBasedList2 failed');
+  const seenId = new Set(), seenName = new Set();
+  const byCat = { spot: [], food: [], cafe: [], play: [] };
+  const areaKey = center.areaKey || '';
+  for (const r of results) {
+    if (!r.items) continue;
+    for (const raw of r.items) {
+      const p = norm(raw, r.cat);
+      if (!p) continue;
+      const key = p.n.replace(/\s+/g, '');
+      if (seenId.has(p.id) || seenName.has(key)) continue;
+      seenId.add(p.id); seenName.add(key);
+      p._hit = !!areaKey && ((p.addr + ' ' + p.n).replace(/\s+/g, '').includes(areaKey));
+      byCat[r.cat].push(p);
+    }
+  }
+  const counts = { spot: 0, food: 0, cafe: 0, play: 0 };
+  for (const k of CATS) {
+    byCat[k].sort(rank);
+    const lim = cat === 'all' ? LIMIT.all[k] : LIMIT.one;
+    byCat[k] = byCat[k].slice(0, lim);
+    counts[k] = byCat[k].length;
+  }
+  let items;
+  if (cat !== 'all') items = byCat[cat];
+  else {
+    items = [];
+    const max = Math.max(...CATS.map(k => byCat[k].length));
+    for (let i = 0; i < max; i++) for (const k of CATS) if (byCat[k][i]) items.push(byCat[k][i]);
+  }
+  return { center: { lat: center.lat, lng: center.lng }, anchor: center.anchor, radius: center.radius, items: finish(items), counts, total: items.length };
+
+}
+
+function fallbackFor(q, cat) {
+  const normQ = q.replace(/\s+/g, ' ').trim();
+  let key = Object.keys(FALLBACK).find(k => normQ === k || normQ.split(' ').includes(k) || normQ.includes(k));
+  const rows = key ? FALLBACK[key] : [];
+  const items = rows.map(([n, addr, lat, lng, c], i) => ({
+    id: 'fb-' + (key || 'x') + '-' + i, n, addr, img: '', lat, lng, cat: c, mapUrl: mapUrl(n, lat, lng),
+  })).filter(p => cat === 'all' || p.cat === cat);
+  const counts = { spot: 0, food: 0, cafe: 0, play: 0 };
+  items.forEach(p => { counts[p.cat]++; });
+  return { ok: true, items, source: 'fallback', message: '관광정보 서버와 연결이 원활하지 않아 기본 추천 목록을 보여드려요.', region: normQ, center: items[0] ? { lat: items[0].lat, lng: items[0].lng } : null, counts, total: items.length };
+}
+
+function send(res, status, payload, cache) {
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  if (cache) res.setHeader('Cache-Control', cache);
+  else res.setHeader('Cache-Control', 'no-store');
+  res.end(JSON.stringify(payload));
+}
+
+/* 구버전 ?city=&spot=&type= 호환 (배열 반환) */
+async function legacy(req, res) {
+  const { city = '', spot = '', type = '12' } = req.query || {};
+  if (!process.env.TOUR_API_KEY) return send(res, 503, [], 'no-store');
+  if (!city || !spot || city.length > 20 || spot.length > 30 || !['12', '39'].includes(type)) return send(res, 400, [], 'no-store');
   try {
-    // 대표 명소의 좌표를 찾아 반경 20km를 조회
-    const hit = (await call('searchKeyword2', { keyword: spot })).find(i => (i.addr1 || '').includes(city));
-    const items = hit
-      ? await call('locationBasedList2', { mapX: hit.mapx, mapY: hit.mapy, radius: 20000, contentTypeId: type, arrange: 'Q' })
-      : await call('searchKeyword2', { keyword: city, contentTypeId: type, arrange: 'Q' });
-    res.setHeader('Cache-Control', 's-maxage=86400');
-    res.json(items.map(i => ({ n: i.title, img: (i.firstimage || '').replace('http:', 'https:') })));
+    const hit = (await callTour('searchKeyword2', { keyword: spot, numOfRows: 20 })).items.find(i => (i.addr1 || '').includes(city));
+    const list = hit
+      ? (await callTour('locationBasedList2', { mapX: hit.mapx, mapY: hit.mapy, radius: 20000, contentTypeId: type, arrange: 'Q', numOfRows: 30 })).items
+      : (await callTour('searchKeyword2', { keyword: city, contentTypeId: type, arrange: 'Q', numOfRows: 30 })).items;
+    return send(res, 200, list.map(i => ({ n: i.title, img: (i.firstimage || '').replace('http:', 'https:') })), 'public, s-maxage=86400, stale-while-revalidate=604800');
   } catch (e) {
-    console.error(e.message);
-    res.status(502).json([]);
+    console.error('[tour] legacy error', e.message);
+    return send(res, 502, [], 'no-store');
+  }
+}
+
+module.exports = async (req, res) => {
+  const query = req.query || {};
+  if (query.city != null && query.spot != null && query.q == null) return legacy(req, res);
+
+  const q = String(query.q || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const cat = String(query.cat || 'all').toLowerCase();
+  if (!q) return send(res, 400, { ok: false, items: [], source: 'error', region: '', message: '어디로 떠나고 싶으신가요? 동·구·시 이름을 입력해 주세요.', center: null, counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 });
+  if (!CATS.includes(cat) && cat !== 'all') return send(res, 400, { ok: false, items: [], source: 'error', region: q, message: '지원하지 않는 카테고리예요.', center: null, counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 });
+
+  if (!process.env.TOUR_API_KEY) return send(res, 200, fallbackFor(q, cat), 'public, s-maxage=300');
+
+  try {
+    const r = await searchByQuery(q, cat);
+    if (!r.center) {
+      const fb = fallbackFor(q, cat);
+      if (fb.items.length) return send(res, 200, fb, 'public, s-maxage=300');
+      return send(res, 200, {
+        ok: true, items: [], source: 'tourapi', region: q, center: null,
+        counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0,
+        message: `'${q}'에서 떠올릴 만한 지역을 찾지 못했어요. 동·구·시 이름으로 다시 검색해 보세요. (예: 성수동, 강릉, 제주 애월)`,
+      }, 'public, s-maxage=3600, stale-while-revalidate=86400');
+    }
+    const payload = {
+      ok: true, items: r.items, source: 'tourapi', region: q, center: r.center,
+      counts: r.counts, total: r.total,
+      message: r.items.length ? undefined : `'${q}' 주변에서 장소를 찾지 못했어요. 조금 더 큰 지역 이름으로 검색해 보세요.`,
+    };
+    return send(res, 200, payload, r.items.length ? 'public, s-maxage=86400, stale-while-revalidate=604800' : 'public, s-maxage=3600');
+  } catch (e) {
+    console.error('[tour] error', e && e.message);
+    return send(res, 200, fallbackFor(q, cat), 'public, s-maxage=300');
   }
 };
