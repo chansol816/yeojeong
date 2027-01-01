@@ -1543,20 +1543,22 @@ function localSuggest(q) {
     if (!k || seen.has(k)) return;
     seen.add(k); items.push({ n, sub, kind: 'near' });
   };
-  for (const h of hits.slice(0, 3)) {
+  const strong = hits.some(h => h.sc >= 55);
+  const useHits = strong ? hits.filter(h => h.sc >= 55).slice(0, 2) : hits.slice(0, 2);
+  for (const h of useHits) {
     const e = AREAS[h.key];
     const sub = `${e.a} · ${h.key} 주변`;
     if (h.sc >= 55) e.n.forEach(n => add(n, sub));
     else { add(h.key, `${e.a} · ${h.key} 인접`); e.n.forEach(n => add(n, sub)); }
   }
-  return { items, strong: hits.some(h => h.sc >= 55) };
+  return { items, strong };
 }
 let sugSeq = 0, sugTimer = null;
 const sugCache = new Map();
 function hideSuggest() { const b = $('#suggest'); if (b) { b.hidden = true; b.innerHTML = ''; } }
 function sugItemHTML(it) {
   const icon = it.kind === 'q' ? '📍' : (it.kind === 'api' ? '✨' : sugIcon(it.n));
-  const tag = it.kind === 'q' ? '입력한 곳' : '주변';
+  const tag = it.kind === 'q' ? '입력한 곳' : (it.kind === 'api' ? '주변' : '추천');
   return `<button type="button" class="sug-item ${it.kind === 'q' ? 'self' : ''}" role="option" data-act="sug" data-q="${esc(it.n)}">
     <span class="sug-ic">${icon}</span>
     <span class="sug-tx"><b>${esc(it.n)}</b><small>${esc(it.sub || '')}</small></span>
