@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>여정 — 국내 여행 플래너</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f2f4f8;--card:#fff;--ink:#141a24;--mut:#687283;--line:#dbe0e9;--acc:#2457f5;--soft:#e6ecff;--e:cubic-bezier(.2,.8,.2,1);--sp:cubic-bezier(.34,1.5,.64,1)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0e1219;--card:#19202b;--ink:#f0f3f8;--mut:#929cad;--line:#2d3544;--acc:#4f7bff;--soft:#1d2a52}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0e1219;--card:#19202b;--ink:#f0f3f8;--mut:#929cad;--line:#2d3544;--acc:#4f7bff;--soft:#1d2a52}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 'IBM Plex Sans KR',system-ui,sans-serif;word-break:keep-all;overflow-x:hidden}
+button,input{font:inherit;color:inherit;border:0;background:none}
+button{cursor:pointer;transition:transform .15s,background .3s,color .3s}
+button:active{transform:scale(.94)}
+ul{list-style:none}
+main{max-width:440px;margin:auto;padding:22px 18px 110px;overflow-x:clip}
+h1{font-size:30px;line-height:1.3;letter-spacing:-.03em;margin-bottom:18px}
+h1 span{display:block;animation:rise .7s var(--e) backwards}
+h1 span+span{animation-delay:.12s}
+small{color:var(--mut);font-size:12.5px}
+input{width:100%;background:var(--card);border-radius:14px;padding:13px 16px}
+input:focus{outline:2px solid var(--acc)}
+.chips{display:flex;gap:8px;margin:12px 0 10px;overflow-x:auto}
+#total{display:block;margin-bottom:10px}
+.chips button{white-space:nowrap;padding:7px 14px;border-radius:99px;background:var(--card)}
+.chips .on{background:var(--ink);color:var(--bg)}
+#grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.land{position:relative;overflow:hidden;isolation:isolate;background:linear-gradient(165deg,var(--a),var(--b));color:#fff}
+.land i{position:absolute;z-index:-1}
+.sun{width:42px;height:42px;border-radius:50%;right:18px;top:20px;background:#ffffffb0;animation:bob 4s ease-in-out infinite}
+.w1,.w2{width:220%;aspect-ratio:1;border-radius:43%;left:-70%;top:60%;background:#ffffff2e;animation:spin 13s linear infinite}
+.w2{left:-40%;top:68%;background:#00000030;animation-duration:19s}
+.land small{color:#fffd}
+.card{content-visibility:auto;height:190px;border-radius:22px;padding:14px;display:flex;flex-direction:column;justify-content:flex-end;text-align:left;animation:rise .6s var(--e) backwards;animation-delay:calc(var(--i)*70ms)}
+.card b{font-size:24px}
+#det{position:fixed;inset:0;z-index:20;overflow:auto;background:var(--bg);padding-top:env(safe-area-inset-top,0px)}
+#det>div{max-width:440px;margin:auto;padding-bottom:120px}
+.hero{height:240px;padding:22px;display:flex;flex-direction:column;justify-content:flex-end;border-radius:0 0 30px 30px}
+.hero h2{font-size:40px;animation:rise .6s .2s var(--e) backwards}
+.x{position:absolute;top:16px;left:16px;padding:7px 16px;border-radius:99px;background:#0004}
+.pad{padding:16px 18px}
+.row{display:flex;justify-content:space-between;align-items:center;background:var(--card);border-radius:18px;padding:13px 16px;margin-top:10px}
+.in{animation:rise .55s var(--e) backwards;animation-delay:calc(var(--i)*70ms + 80ms)}
+.row b,.box b{display:block;font-weight:500}
+.meta{display:flex;flex-wrap:wrap;column-gap:10px}
+.add{flex:none;width:42px;height:42px;border-radius:50%;background:var(--soft);color:var(--acc);font-size:22px;transition:transform .5s var(--sp),background .3s}
+.add.on{background:var(--acc);color:#fff;transform:rotate(360deg)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);position:relative;background:var(--card);border-radius:99px;padding:5px}
+.seg>i{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/3);border-radius:99px;background:var(--acc);transform:translateX(calc(var(--d,0)*100%));transition:transform .45s var(--sp)}
+.seg button{position:relative;padding:9px 0;font-weight:500}
+.seg button.on{color:#fff}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:30;max-width:440px;margin:auto;padding:8px 16px calc(14px + env(safe-area-inset-bottom,0px))}
+nav .seg{box-shadow:0 8px 30px #0003}
+sup{display:inline-block;min-width:18px;line-height:18px;border-radius:9px;background:#ff4d67;color:#fff;font-size:11px}
+.sum{border-radius:24px;padding:20px;margin-bottom:14px}
+.sum strong{display:block;font-size:34px;font-variant-numeric:tabular-nums}
+#route{position:relative;margin-top:18px}
+#rail{position:absolute;left:55px;top:30px;bottom:40px;width:3px;background:var(--acc);transform-origin:top}
+#rail::after{content:"";position:absolute;left:-5px;width:13px;height:13px;border-radius:50%;background:#ff4d67;animation:travel 3.5s ease-in-out infinite alternate}
+#tl li{display:flex;align-items:center;margin-bottom:12px}
+time{width:50px;font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+time+i{position:relative;width:13px;height:13px;margin-right:14px;border-radius:50%;background:var(--card);border:3px solid var(--acc)}
+.box{flex:1;background:var(--card);border-radius:18px;padding:12px 14px}
+.act{display:flex;gap:6px;margin-top:8px}
+.act button{font-size:12px;padding:3px 11px;border-radius:99px;background:var(--bg)}
+.empty{text-align:center;padding:36px 0;color:var(--mut)}
+.main{background:var(--acc);color:#fff;border-radius:14px;padding:11px 20px;white-space:nowrap}
+.ring{position:relative;width:170px;margin:0 auto 20px}
+.ring svg{display:block;transform:rotate(-90deg)}
+circle{fill:none;stroke:var(--line);stroke-width:11}
+#rg{stroke:var(--acc);stroke-linecap:round;stroke-dasharray:327;stroke-dashoffset:327;transition:stroke-dashoffset .8s var(--e)}
+.ring strong{position:absolute;inset:0;display:grid;place-content:center;grid-auto-flow:column;font-size:34px}
+#cl button{display:flex;gap:12px;align-items:center;width:100%;text-align:left;background:var(--card);border-radius:16px;padding:13px;margin-bottom:8px}
+.bx{width:24px;height:24px;border-radius:8px;border:2px solid var(--line);display:grid;place-items:center;color:transparent;transition:.45s var(--sp)}
+.done .bx{background:var(--acc);border-color:var(--acc);color:#fff;transform:rotate(360deg) scale(1.1)}
+em{font-style:normal;position:relative}
+em::after{content:"";position:absolute;left:0;top:52%;height:2px;width:0;background:var(--mut);transition:width .35s}
+.done em{color:var(--mut)}
+.done em::after{width:100%}
+.addrow{display:flex;gap:8px}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));z-index:40;transform:translate(-50%,16px);opacity:0;transition:.35s var(--sp);background:var(--ink);color:var(--bg);padding:9px 18px;border-radius:99px;white-space:nowrap;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.dot{position:fixed;left:0;top:0;width:13px;height:13px;border-radius:50%;background:var(--acc);z-index:50;pointer-events:none}
+@keyframes rise{from{opacity:0;transform:translateY(26px) scale(.96)}}
+@keyframes bob{50%{transform:translateY(9px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes travel{from{top:0}to{top:100%}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section>
+<h1><span>이번 여행,</span><span>어디로 떠날까요?</span></h1>
+<input id="q" placeholder="여행지나 장소 검색" aria-label="여행지나 장소 검색">
+<div class="chips"><button class="on" data-f="">전체</button><button data-f="수도권">수도권</button><button data-f="강원">강원</button><button data-f="충청">충청</button><button data-f="전라">전라</button><button data-f="경상">경상</button><button data-f="제주">제주</button></div>
+<small id="total"></small>
+<div id="grid"></div><div id="end" style="height:1px"></div>
+</section>
+<section hidden>
+<h1>내 일정</h1>
+<div class="sum land" style="--a:#3d72ff;--b:#19278a"><i class="sun"></i><i class="w1"></i><i class="w2"></i><small>2박 3일 예상 비용</small><strong><span id="cost">0</span>원</strong><small><span id="num">0</span>곳을 담았어요</small></div>
+<div class="seg days"></div>
+<div id="route"><div id="rail"></div><ul id="tl"></ul></div>
+<div class="empty" id="empty"><p>이날은 아직 비어 있어요</p><br><button class="main" data-tab="0">장소 담으러 가기</button></div>
+</section>
+<section hidden>
+<h1>준비물</h1>
+<div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle id="rg" cx="60" cy="60" r="52"/></svg><strong><span id="pc">0</span>%</strong></div>
+<ul id="cl"></ul>
+<div class="addrow"><input id="ni" placeholder="챙길 것 입력" aria-label="챙길 것 입력" maxlength="30"><button class="main" data-n="1">추가</button></div>
+</section>
+</main>
+<div id="det" hidden></div>
+<nav><div class="seg" id="bar"><i></i><button class="on" data-tab="0">둘러보기</button><button data-tab="1" id="t1">일정 <sup id="bd" hidden></sup></button><button data-tab="2">준비물</button></div></nav>
+<div id="toast" role="status"></div>
+<script>
+const D=[
+['제주','sea','바람과 오름의 섬','#55c4e6','#14639e',[['성산일출봉','명소',90,5000],['협재해변','바다',120,0],['비자림','숲길',60,3000],['동문시장','맛집',60,15000]]],
+['부산','sea food','파도 옆 큰 도시','#ff9a73','#b53a74',[['해운대','바다',90,0],['감천문화마을','명소',90,0],['자갈치시장','맛집',60,20000],['광안리','야경',60,0]]],
+['강릉','sea food','커피 향 나는 바다','#62cbb6','#176479',[['안목 커피거리','카페',60,7000],['경포해변','바다',90,0],['오죽헌','역사',60,3000],['초당 순두부마을','맛집',60,12000]]],
+['경주','old','천년을 걷는 도시','#efb650','#9c5220',[['불국사','역사',120,0],['첨성대','역사',40,0],['동궁과 월지','야경',60,3000],['황리단길','맛집',90,15000]]],
+['전주','old food','한옥과 한 상','#c4a072','#64402f',[['한옥마을','명소',120,0],['경기전','역사',60,3000],['남부시장','맛집',60,12000],['오목대','전망',40,0]]],
+['여수','sea','밤바다의 도시','#7f7cf0','#251f63',[['오동도','명소',90,0],['해상케이블카','체험',40,17000],['낭만포차거리','맛집',90,30000],['향일암','전망',90,0]]]];
+['제주','경상','강원','경상','전라','전라'].forEach((g,i)=>D[i][1]=g);
+const H={수도권:215,강원:160,충청:28,전라:270,경상:345,제주:190};
+`서울|수도권|서울,경복궁,북촌한옥마을,N서울타워,광장시장
+인천|수도권|인천,개항장,월미도;강화,전등사,고려궁지;옹진,백령도 두무진,덕적도
+경기|수도권|수원,화성행궁,방화수류정;성남,율동공원,모란시장;의정부,부대찌개거리,미술도서관;안양,안양예술공원,삼막사;부천,한국만화박물관,자연생태공원;광명,광명동굴,광명전통시장;평택,평택호,송탄관광특구;동두천,소요산,니지모리스튜디오;안산,바다향기수목원,탄도 바닷길;고양,일산호수공원,행주산성;과천,서울대공원,국립현대미술관;구리,동구릉,구리한강공원;남양주,다산생태공원,수종사;오산,물향기수목원,독산성;시흥,오이도,갯골생태공원;군포,수리산,철쭉동산;의왕,왕송호수,백운호수;하남,검단산,미사경정공원;용인,에버랜드,한국민속촌;파주,임진각,헤이리예술마을;이천,설봉공원,도자예술마을;안성,안성팜랜드,칠장사;김포,애기봉,라베니체;화성,제부도,융건릉;광주(경기),남한산성,화담숲;양주,나리농원,장욱진미술관;포천,산정호수,아트밸리;여주,신륵사,세종대왕릉;연천,재인폭포,전곡선사박물관;가평,자라섬,아침고요수목원;양평,두물머리,용문사
+강원|강원|춘천,남이섬,소양강 스카이워크;원주,뮤지엄 산,소금산 출렁다리;동해,무릉계곡,논골담길;태백,태백산,황지연못;속초,설악산,아바이마을;삼척,환선굴,장호항;홍천,수타사,알파카월드;횡성,횡성호수길,풍수원성당;영월,청령포,별마로천문대;평창,대관령 양떼목장,월정사;정선,정선5일장,레일바이크;철원,고석정,주상절리길;화천,파로호,평화의댐;양구,박수근미술관,두타연;인제,자작나무숲,백담사;고성(강원),통일전망대,화진포;양양,낙산사,서피비치
+대전|충청|대전,성심당,한밭수목원
+세종|충청|세종,국립세종수목원,세종호수공원
+충북|충청|청주,청남대,상당산성;충주,탄금대,악어봉;제천,의림지,청풍호반 케이블카;보은,법주사,말티재;옥천,정지용 생가,부소담악;영동,와인터널,월류봉;증평,좌구산휴양림,보강천 미루나무숲;진천,농다리,종박물관;괴산,산막이옛길,화양구곡;음성,봉학골 산림욕장,감곡매괴성당;단양,도담삼봉,만천하스카이워크
+충남|충청|천안,독립기념관,병천순대거리;공주,공산성,무령왕릉;보령,대천해수욕장,개화예술공원;아산,외암민속마을,현충사;서산,해미읍성,간월암;논산,선샤인랜드,관촉사;계룡,사계고택,향적산;당진,왜목마을,아미미술관;금산,인삼시장,월영산 출렁다리;부여,부소산성,궁남지;서천,국립생태원,신성리 갈대밭;청양,천장호 출렁다리,장곡사;홍성,홍주읍성,남당항;예산,수덕사,예당호 출렁다리;태안,꽃지해수욕장,천리포수목원
+전남광주|전라|광주,국립아시아문화전당,무등산;목포,해상케이블카,근대역사관;순천,순천만습지,낙안읍성;나주,곰탕거리,금성관;광양,매화마을,구봉산전망대;담양,죽녹원,메타세쿼이아길;곡성,섬진강 기차마을,도림사;구례,화엄사,산수유마을;고흥,나로우주센터 과학관,소록도;보성,녹차밭,벌교;화순,고인돌 유적,운주사;장흥,편백숲 우드랜드,토요시장;강진,다산초당,가우도;해남,땅끝마을,대흥사;영암,월출산,왕인박사유적지;무안,회산백련지,황토갯벌랜드;함평,엑스포공원,돌머리해변;영광,백수해안도로,법성포;장성,백양사,축령산 편백숲;완도,청산도,명사십리해수욕장;진도,신비의 바닷길,운림산방;신안,퍼플섬,태평염전
+전북|전라|군산,경암동 철길마을,선유도;익산,미륵사지,왕궁리유적;정읍,내장산,쌍화차거리;남원,광한루원,추어탕거리;김제,벽골제,금산사;완주,삼례문화예술촌,대둔산;진안,마이산 탑사,운일암반일암;무주,덕유산,태권도원;장수,의암사,방화동 휴양림;임실,치즈테마파크,옥정호 붕어섬;순창,강천산,고추장민속마을;고창,선운사,고창읍성;부안,채석강,내소사
+부산|경상|기장,해동용궁사,죽성성당
+대구|경상|대구,서문시장,김광석거리;달성,비슬산,사문진나루터;군위,화본역,삼존석굴
+울산|경상|울산,대왕암공원,태화강 국가정원;울주,간절곶,반구대 암각화
+경북|경상|포항,호미곶,스페이스워크;김천,직지사,사명대사공원;안동,하회마을,월영교;구미,금오산,도리사;영주,부석사,무섬마을;영천,은해사,보현산천문과학관;상주,경천대,낙동강생물자원관;문경,문경새재,에코월드;경산,갓바위,반곡지;의성,산운마을,조문국사적지;청송,주왕산,주산지;영양,두들마을,반딧불이천문대;영덕,강구항,해맞이공원;청도,와인터널,운문사;고령,지산동 고분군,대가야박물관;성주,성밖숲,한개마을;칠곡,가산수피아,호국평화기념관;예천,회룡포,삼강주막;봉화,백두대간수목원,분천 산타마을;울진,성류굴,죽변 스카이레일;울릉,독도,행남해안산책로
+경남|경상|창원,경화역,마산어시장;진주,진주성,경상남도수목원;통영,동피랑마을,미륵산 케이블카;사천,바다케이블카,실안낙조;김해,수로왕릉,가야테마파크;밀양,영남루,얼음골;거제,바람의 언덕,외도 보타니아;양산,통도사,원동 매화마을;의령,구름다리,솥바위;함안,말이산고분군,악양생태공원;창녕,우포늪,화왕산;고성(경남),상족암,당항포;남해,독일마을,보리암;하동,화개장터,쌍계사;산청,동의보감촌,남사예담촌;함양,상림공원,개평마을;거창,수승대,우두산 출렁다리;합천,해인사,영상테마파크
+제주|제주|서귀포,천지연폭포,이중섭거리`.split('\n').forEach(l=>{const[pv,g,cs]=l.split('|');cs.split(';').forEach((c,i)=>{const[n,...ps]=c.split(','),h=H[g]+i%5*8;D.push([n,g,pv,`hsl(${h} 70% 60%)`,`hsl(${h} 55% 28%)`,ps.map(p=>[p,'명소',60,-1])])})});
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const M=matchMedia('(prefers-reduced-motion: reduce)').matches,E='cubic-bezier(.2,.8,.2,1)';
+const anim=(el,k,o)=>el.animate(k,M?{...o,duration:1}:o);
+const art='<i class="sun"></i><i class="w1"></i><i class="w2"></i>';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const won=n=>n<0?'요금 확인':n?n.toLocaleString()+'원':'무료';
+let S={plan:[[],[],[]],check:[['신분증',0],['기차·항공권',0],['숙소 예약 확인',0],['충전기',0],['편한 신발',0],['상비약',0]]};
+try{Object.assign(S,JSON.parse(localStorage.getItem('yeojeong')||'{}'))}catch(e){}
+let save=()=>{try{localStorage.setItem('yeojeong',JSON.stringify(S))}catch(e){}};
+let tab=0,day=0,filter='',cur=0,from,tm;
+const views=$$('section'),det=$('#det');
+function seg(el,n){el.style.setProperty('--d',n);[...el.querySelectorAll('button')].forEach((b,i)=>b.classList.toggle('on',i===n))}
+const daysHTML='<i></i>'+[0,1,2].map(i=>`<button data-day="${i}">${i+1}일차</button>`).join('');
+function count(el,to){const a=+el.dataset.v||0,s=performance.now();el.dataset.v=to;(function f(n){const k=M?1:Math.max(0,Math.min((n-s)/700,1));el.textContent=Math.round(a+(to-a)*(1-(1-k)**3)).toLocaleString();if(k<1&&+el.dataset.v===to)requestAnimationFrame(f)})(s)}
+let found=[],shown=0;
+function more(){$('#grid').insertAdjacentHTML('beforeend',found.slice(shown,shown+=20).map(([d,i],k)=>`<button class="card land" data-c="${i}" style="--a:${d[3]};--b:${d[4]};--i:${k}">${art}<b>${d[0]}</b><small>${d[2]}</small></button>`).join(''))}
+new IntersectionObserver(e=>{if(e[0].isIntersecting&&shown<found.length)more()},{rootMargin:'300px'}).observe($('#end'));
+function cards(){const q=$('#q').value.trim();found=D.map((d,i)=>[d,i]).filter(([d])=>d[1].includes(filter)&&(d[0]+d[2]+d[5].map(p=>p[0]).join()).includes(q));shown=0;$('#total').textContent=found.length+'곳';$('#grid').innerHTML=found.length?'':'<small>검색 결과가 없어요. 다른 이름으로 찾아보세요.</small>';more()}
+function marks(){$$('[data-p]').forEach(b=>{const on=S.plan[day].some(x=>x[1]===D[cur][0]&&x[0]===D[cur][5][b.dataset.p][0]);b.textContent=on?'✓':'+';b.classList.toggle('on',on)})}
+const clip=el=>{const r=el.getBoundingClientRect();return`inset(${r.top}px ${innerWidth-r.right}px ${innerHeight-r.bottom}px ${r.left}px round 22px)`};
+const full='inset(0px 0px 0px 0px round 0px)';
+function open(i,card){cur=i;from=card;const d=D[i];det.innerHTML=`<div><div class="hero land" style="--a:${d[3]};--b:${d[4]}">${art}<button class="x" data-x="1">닫기</button><h2>${d[0]}</h2><p>${d[2]}</p></div><div class="pad"><div class="seg days">${daysHTML}</div>${d[5].map((p,k)=>`<div class="row in" style="--i:${k}"><div><b>${p[0]}</b><small class="meta"><span>${p[1]}</span><span>${p[2]}분</span><span>${won(p[3])}</span></small></div><button class="add" data-p="${k}" aria-label="${p[0]} 담기">+</button></div>`).join('')}</div></div>`;det.hidden=false;det.scrollTop=0;seg(det.querySelector('.seg'),day);marks();anim(det,[{clipPath:clip(card)},{clipPath:full}],{duration:520,easing:E})}
+function close(){if(det.hidden)return;const a=anim(det,[{clipPath:full},{clipPath:clip(from)}],{duration:360,easing:E,fill:'forwards'});a.onfinish=()=>{det.hidden=true;a.cancel()}}
+function totals(){const all=S.plan.flat();count($('#cost'),all.reduce((s,p)=>s+Math.max(0,p[4]),0));count($('#num'),all.length);$('#bd').textContent=all.length;$('#bd').hidden=!all.length}
+function plan(intro){const list=S.plan[day],old={};$$('#tl li').forEach(l=>old[l.dataset.k]=l.getBoundingClientRect().top);let t=600;
+$('#tl').innerHTML=list.map((p,i)=>{const h=String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(t%60).padStart(2,'0');t+=p[3]+30;return`<li data-k="${esc(p[1]+p[0])}" class="${intro?'in':''}" style="--i:${i}"><time>${h}</time><i></i><div class="box"><b>${esc(p[0])}</b><small class="meta"><span>${esc(p[1])}</span><span>${p[3]}분</span><span>${won(p[4])}</span></small><div class="act"><button data-m="-1" data-i="${i}">위로</button><button data-m="1" data-i="${i}">아래로</button><button data-m="0" data-i="${i}">빼기</button></div></div></li>`}).join('');
+$('#empty').hidden=!!list.length;$('#rail').hidden=list.length<2;
+if(intro)anim($('#rail'),[{transform:'scaleY(0)'},{transform:'scaleY(1)'}],{duration:900,easing:E});
+else $$('#tl li').forEach(l=>{const o=old[l.dataset.k];if(o!=null)anim(l,[{transform:`translateY(${o-l.getBoundingClientRect().top}px)`},{transform:'none'}],{duration:420,easing:E})});
+totals()}
+const ratio=()=>S.check.length?S.check.filter(x=>x[1]).length/S.check.length:0;
+function ring(){$('#rg').style.strokeDashoffset=327*(1-ratio());count($('#pc'),Math.round(ratio()*100))}
+function checks(){$('#cl').innerHTML=S.check.map((x,i)=>`<li class="in" style="--i:${i}"><button data-k="${i}" class="${x[1]?'done':''}" aria-pressed="${!!x[1]}"><span class="bx">✓</span><em>${esc(x[0])}</em></button></li>`).join('');ring()}
+function go(n){close();if(n===tab)return;const dir=n>tab?1:-1;views[tab].hidden=true;views[n].hidden=false;tab=n;seg($('#bar'),n);scrollTo(0,0);anim(views[n],[{opacity:0,transform:`translateX(${50*dir}px)`},{opacity:1,transform:'none'}],{duration:400,easing:E});if(n===1){$('#cost').dataset.v=0;plan(true)}if(n===2){$('#rg').style.strokeDashoffset=327;$('#pc').dataset.v=0;$('#rg').getBoundingClientRect();checks()}}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tm);tm=setTimeout(()=>t.classList.remove('show'),1600)}
+function particle(color,frames,opt){const d=document.createElement('i');d.className='dot';if(color)d.style.background=color;document.body.append(d);const a=anim(d,frames,opt);a.onfinish=()=>d.remove();return a}
+function add(b){const d=D[cur],p=d[5][b.dataset.p],list=S.plan[day],at=list.findIndex(x=>x[0]===p[0]&&x[1]===d[0]);
+if(at>-1){list.splice(at,1);toast(`${day+1}일차에서 뺐어요`)}else{list.push([p[0],d[0],p[1],p[2],p[3]]);toast(`${day+1}일차에 담았어요`);
+const s=b.getBoundingClientRect(),g=$('#t1').getBoundingClientRect(),x=g.left+g.width/2,y=g.top+6;
+particle('',[{transform:`translate(${s.left+14}px,${s.top+14}px) scale(1.6)`},{transform:`translate(${(s.left+x)/2}px,${s.top-90}px) scale(1.4)`,offset:.4},{transform:`translate(${x}px,${y}px) scale(.6)`}],{duration:700,easing:'ease-in-out'}).addEventListener('finish',()=>anim($('#bd'),[{transform:'scale(1.9)'},{transform:'none'}],{duration:400,easing:E}))}
+save();marks();totals()}
+function confetti(){if(M)return;for(let k=0;k<45;k++){const a=Math.random()*6.28,r=50+Math.random()*150,x=innerWidth/2,y=210;particle(D[k%6][3],[{transform:`translate(${x}px,${y}px)`,opacity:1},{transform:`translate(${x+Math.cos(a)*r}px,${y+Math.sin(a)*r+200}px) rotate(540deg) scale(.4)`,opacity:0}],{duration:900+Math.random()*600,easing:'cubic-bezier(.1,.7,.5,1)'})}toast('준비 끝! 잘 다녀오세요')}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const v=b.dataset;
+if(v.tab)go(+v.tab);
+else if(v.f!=null){filter=v.f;$$('[data-f]').forEach(x=>x.classList.toggle('on',x===b));cards()}
+else if(v.c)open(+v.c,b);
+else if(v.x)close();
+else if(v.day){day=+v.day;$$('.days').forEach(s=>seg(s,day));plan(true);if(!det.hidden)marks()}
+else if(v.p)add(b);
+else if(v.m){const list=S.plan[day],i=+v.i,m=+v.m,li=b.closest('li');
+if(m){const j=i+m;if(j<0||j>=list.length)return;[list[i],list[j]]=[list[j],list[i]];save();plan()}
+else{li.style.pointerEvents='none';anim(li,[{opacity:1,transform:'none'},{opacity:0,transform:'translateX(80px)'}],{duration:240,fill:'forwards'}).onfinish=()=>{const at=list.findIndex(x=>x[1]+x[0]===li.dataset.k);if(at>-1)list.splice(at,1);save();plan()}}}
+else if(v.k){const x=S.check[v.k];x[1]=x[1]?0:1;b.classList.toggle('done');b.setAttribute('aria-pressed',!!x[1]);save();ring();if(ratio()===1)confetti()}
+else if(v.n){const t=$('#ni').value.trim();if(!t)return toast('챙길 것을 입력해 주세요');S.check.push([t,0]);$('#ni').value='';save();checks()}});
+$('#q').addEventListener('input',cards);
+$('#ni').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)$('[data-n]').click()});
+$('.days').innerHTML=daysHTML;seg($('.days'),0);cards();totals();
+</script>
+<script src="config.js"></script>
+<script src="integrations.js"></script>
+</body>
+</html>
