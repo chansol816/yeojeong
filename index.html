@@ -1132,6 +1132,7 @@ function goHome() {
   const main = $('#main');
   if (main.hidden) { showHome(); return; }
   $('#q').value = '';
+  if (location.hash.startsWith('#share=')) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } }
   const an = REDUCE ? null : anim(main, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 170, easing: 'cubic-bezier(.4,0,1,1)' });
   if (an) {
     let done = false;
