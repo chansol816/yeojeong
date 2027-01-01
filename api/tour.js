@@ -324,11 +324,38 @@ async function legacy(req, res) {
   }
 }
 
+/* 자동완성 보조: 입력어와 일치하는 실제 주변 장소 (TourAPI keyword search)
+ * GET /api/tour?q=성수동&mode=suggest -> { ok, q, items:[{n,addr}], source } */
+async function suggest(q, res) {
+  if (!q) return send(res, 200, { ok: true, q: '', items: [], source: 'none' }, 'no-store');
+  if (!process.env.TOUR_API_KEY) return send(res, 200, { ok: true, q, items: [], source: 'none' }, 'public, s-maxage=300');
+  try {
+    const r = await callTour('searchKeyword2', { keyword: q, numOfRows: 15, arrange: 'Q' });
+    const toks = q.split(/\s+/).filter(Boolean);
+    const seen = new Set();
+    const items = [];
+    for (const x of r.items) {
+      if (!x || !x.title) continue;
+      const n = String(x.title).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim();
+      if (!n || seen.has(n)) continue;
+      const addr = [x.addr1, x.addr2].map(s => String(s || '').trim()).filter(Boolean).join(' ');
+      if (!toks.some(t => addr.includes(t) || n.includes(t))) continue;
+      seen.add(n);
+      items.push({ n: n.slice(0, 30), addr: addr.slice(0, 60) });
+      if (items.length >= 6) break;
+    }
+    return send(res, 200, { ok: true, q, items, source: 'tourapi' }, 'public, s-maxage=3600, stale-while-revalidate=86400');
+  } catch (e) {
+    return send(res, 200, { ok: true, q, items: [], source: 'error' }, 'no-store');
+  }
+}
+
 module.exports = async (req, res) => {
   const query = req.query || {};
   if (query.city != null && query.spot != null && query.q == null) return legacy(req, res);
 
   const q = String(query.q || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+  if (query.mode === 'suggest') return suggest(q, res);
   const cat = String(query.cat || 'all').toLowerCase();
   if (!q) return send(res, 400, { ok: false, items: [], source: 'error', region: '', message: '어디로 떠나고 싶으신가요? 동·구·시 이름을 입력해 주세요.', center: null, counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 });
   if (!CATS.includes(cat) && cat !== 'all') return send(res, 400, { ok: false, items: [], source: 'error', region: q, message: '지원하지 않는 카테고리예요.', center: null, counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 });
