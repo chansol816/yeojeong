@@ -1909,11 +1909,13 @@ function normStay(it) {
 }
 function rankStays(list) {
   const scored = (list || []).map(normStay).filter(Boolean).map((it, i) => {
-    const s = (LODGE_CAT_RE.test(it.cat) ? 2 : 0) + (STAY_RE.test(it.n) ? 1 : 0);
-    return { it, i, s };
+    const cat = LODGE_CAT_RE.test(it.cat);
+    const name = STAY_RE.test(it.n);
+    return { it, i, cat, name, s: (cat ? 2 : 0) + (name ? 1 : 0) };
   });
-  const anyLodge = scored.some(x => x.s > 0);
-  const pool = anyLodge ? scored.filter(x => x.s > 0) : scored;
+  const lodge = scored.filter(x => x.cat);
+  const named = scored.filter(x => !x.cat && x.name);
+  const pool = lodge.length ? lodge : (named.length ? named : scored);
   const seen = new Set(), out = [];
   pool.sort((a, b) => b.s - a.s || a.i - b.i).forEach(x => {
     const k = stayKey(x.it.n); if (!k || seen.has(k)) return;
@@ -1954,34 +1956,62 @@ function renderStep4UI() {
 function renderStep4() {
   $('#step4Loc').textContent = flowLocText();
   markSteps($('#step4')); playCue($('#step4'));
+  if (window.YJ && YJ.loadKakao) { try { YJ.loadKakao(); } catch (e) { } }
   renderStep4UI();
   if (!stayResults.length && !S.stay && S.region) fetchStays(S.region, true);
 }
 async function fetchStays(q, near) {
   q = String(q || '').trim(); if (!q) return;
   const seq = ++staySeq;
-  stayMsg = ''; stayLoading = true;
-  renderStayList('loading');
-  let items = [];
-  try {
-    if (!near) {
-      if (window.YJ && YJ.searchPlaces) items = rankStays(await YJ.searchPlaces(q));
-      if (!items.length) {
-        const r = await fetch('/api/tour?mode=stay&q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } }).then(x => x.json()).catch(() => null);
-        if (r && Array.isArray(r.items)) items = rankStays(r.items);
-        if (r && !items.length && r.message) stayMsg = r.message;
-      }
-    } else {
-      const r = await fetch('/api/tour?mode=stay&q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } }).then(x => x.json()).catch(() => null);
-      if (r && Array.isArray(r.items)) items = rankStays(r.items);
-      if (!items.length && window.YJ && YJ.searchPlaces) items = rankStays(await YJ.searchPlaces(q + ' 숙소'));
+  stayMsg = ''; stayLoading = true; stayResults = []; renderStayList('loading');
+  const tourP = fetch('/api/tour?mode=stay&q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } })
+    .then(x => x.json()).then(j => (j && Array.isArray(j.items) ? j.items : [])).catch(() => []);
+  const box = { tour: [], kakao: [] };
+  const publish = () => {
+    if (seq !== staySeq) return false;
+    const items = rankStays([...box.kakao, ...box.tour]);
+    if (!items.length) return false;
+    stayLoading = false; stayResults = items;
+    renderStayList(); renderStep4UI();
+    return true;
+  };
+  if (near) {
+    /* 지역 주변 숙소: TourAPI 우선, 없으면 카카오 로컬로 보완 */
+    box.tour = await tourP;
+    if (seq !== staySeq) return;
+    if (!publish() && window.YJ && YJ.searchPlaces) {
+      box.kakao = await YJ.searchPlaces(q + ' 숙소');
+      publish();
     }
-  } catch (e) { items = []; }
+    if (seq !== staySeq) return;
+    if (!stayResults.length) { stayLoading = false; renderStayList(); renderStep4UI(); }
+    return;
+  }
+  /* 직접 검색: 카카오 로컬(상호·지역 정확) + TourAPI(관광공사 숙박 데이터)를 함께 조회해 합침.
+     먼저 온 결과를 바로 보여 주고(최대 2.4초), 둘 다 끝나면 합쳐서 다시 정렬. */
+  const kakaoP = (window.YJ && YJ.searchPlaces) ? YJ.searchPlaces(q) : Promise.resolve([]);
+  let firstShown = false;
+  await new Promise(resolve => {
+    let pending = 2, done = false;
+    const settle = () => { if (!done) { done = true; resolve(); } };
+    const handle = (key, arr) => {
+      box[key] = Array.isArray(arr) ? arr : [];
+      pending--;
+      if (!firstShown && publish()) { firstShown = true; settle(); }
+      else if (pending === 0) settle();
+    };
+    tourP.then(a => handle('tour', a));
+    kakaoP.then(a => handle('kakao', a));
+    setTimeout(() => { if (!firstShown) settle(); }, 2400);
+  });
   if (seq !== staySeq) return;
-  stayLoading = false;
-  stayResults = items;
-  renderStayList();
-  renderStep4UI();
+  const rest = Promise.all([tourP.then(a => { box.tour = Array.isArray(a) ? a : []; }), kakaoP.then(a => { box.kakao = Array.isArray(a) ? a : []; })]);
+  await Promise.race([rest, new Promise(r => setTimeout(r, 4000))]);
+  if (seq !== staySeq) return;
+  if (!publish()) {
+    stayLoading = false; stayResults = []; stayMsg = '';
+    renderStayList(); renderStep4UI();
+  }
 }
 function onStayInput() {
   const q = $('#stayQ').value.trim();
