@@ -202,7 +202,7 @@ async function resolveCenter(q) {
     for (const [suf, r] of RADIUS_RULES) {
       if (anchor.endsWith(suf) || addr.includes(anchor + suf)) { radius = r; break; }
     }
-    return { lat: +lat.toFixed(6), lng: +lng.toFixed(6), radius, anchor, matched: kw, sample: addr, areaKey: anchor.replace(/(동|가|읍|면|구|시)$/, '') || anchor };
+    return { lat: +lat.toFixed(6), lng: +lng.toFixed(6), radius, anchor, matched: kw, sample: addr, texts: top.map(x => String(x.addr1 || '') + ' ' + String(x.title || '').replace(/<[^>]*>/g, '')), areaKey: anchor.replace(/(동|가|읍|면|구|시)$/, '') || anchor };
   }
   return null;
 }
@@ -363,8 +363,8 @@ async function stay(q, res) {
     /* TourAPI 키워드 검색은 상호명에도 느슨한 결과를 주므로, 중심 좌표가 실제 areaQ를 포함한 주소에서 나온 경우만 지역 중심으로 인정 */
     if (c) {
       const toks = areaQ.split(/\s+/).filter(Boolean);
-      const sample = String(c.sample || '');
-      if (!toks.some(t => sample.includes(t))) c = null;
+      const texts = (c.texts && c.texts.length ? c.texts.join(' ') : String(c.sample || ''));
+      if (!toks.some(t => texts.includes(t))) c = null;
     }
     const areaKey = c && c.areaKey ? c.areaKey : '';
     const add = x => {
