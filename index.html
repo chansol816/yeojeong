@@ -1900,6 +1900,7 @@ function renderStep3() {
 let staySeq = 0, stayTimer = null, stayResults = [], stayMsg = '', stayLoading = false;
 const STAY_RE = /호텔|리조트|펜션|모텔|게스트|호스텔|숙소|스테이|민박|콘도|글램핑|캠핑|풀빌라|빌라/;
 const LODGE_CAT_RE = /숙박|호텔|리조트|펜션|모텔|게스트|민박|호스텔|콘도|stay/i;
+const STAY_BAD_RE = /강쥐|강아지|애견|고양이|캣|반려|펫|마사지|네일|왁싱|체형|탈모|스파샵/;
 const stayKey = s => String(s || '').replace(/\s+/g, '').toLowerCase();
 function normStay(it) {
   if (!it || !it.n) return null;
@@ -1908,7 +1909,7 @@ function normStay(it) {
   return { id: String(it.id || it.n).slice(0, 80), n: String(it.n).replace(/\s+/g, ' ').trim().slice(0, 60), addr: String(it.addr || '').trim().slice(0, 120), lat, lng, cat: String(it.cat || '').slice(0, 60), src: String(it.src || it.source || '').slice(0, 20) };
 }
 function rankStays(list) {
-  const scored = (list || []).map(normStay).filter(Boolean).map((it, i) => {
+  const scored = (list || []).map(normStay).filter(it => it && !STAY_BAD_RE.test(it.n)).map((it, i) => {
     const cat = LODGE_CAT_RE.test(it.cat);
     const name = STAY_RE.test(it.n);
     /* 숙박 분류는 2, 숙박 분류 없이 이름만 숙박 키워드인 항목은 1, 나머지 0 — 같은 등급 안에서는 들어온 순서 유지 */
