@@ -359,27 +359,35 @@ async function stay(q, res) {
   if (!process.env.TOUR_API_KEY) return send(res, 200, { ok: true, q, items: [], source: 'none', total: 0, message: '숙소 검색을 지금은 사용할 수 없어요.' }, 'no-store');
   const LODGE_NAME = /호텔|리조트|펜션|모텔|게스트하우스|게스트|호스텔|숙소|스테이|민박|콘도|글램핑|캠핑|풀빌라|빌라/;
   const out = [], seenN = new Set(), seenId = new Set();
-  const add = (x, cat) => {
-    const p = norm(x, cat || 'stay');
-    if (!p) return;
-    const nk = p.n.replace(/\s+/g, '');
-    if (!nk || seenN.has(nk) || seenId.has(p.id)) return;
-    seenN.add(nk); seenId.add(p.id); out.push(p);
-  };
   try {
+    const areaQ = q.replace(new RegExp(LODGE_NAME.source, 'g'), ' ').replace(/\s+/g, ' ').trim();
+    const c = areaQ ? await resolveCenter(areaQ).catch(() => null) : null;
+    const areaKey = c && c.areaKey ? c.areaKey : '';
+    const add = x => {
+      const p = norm(x, 'stay');
+      if (!p) return;
+      const nk = p.n.replace(/\s+/g, '');
+      if (!nk || seenN.has(nk) || seenId.has(p.id)) return;
+      p._hit = !!areaKey && (p.addr + ' ' + p.n).replace(/\s+/g, '').includes(areaKey);
+      seenN.add(nk); seenId.add(p.id); out.push(p);
+    };
     const kw = await callTour('searchKeyword2', { keyword: q, numOfRows: 30, arrange: 'Q' }).catch(() => ({ items: [] }));
-    let hits = kw.items.filter(x => String(x.contenttypeid) === '32');
-    if (!hits.length) hits = kw.items.filter(x => LODGE_NAME.test(String(x.title || '').replace(/<[^>]*>/g, '')));
-    hits.forEach(x => add(x));
-    if (out.length < 6) {
-      const areaQ = q.replace(new RegExp(LODGE_NAME.source, 'g'), ' ').replace(/\s+/g, ' ').trim();
-      if (areaQ) {
-        const c = await resolveCenter(areaQ).catch(() => null);
-        if (c) {
-          const near = await callTour('locationBasedList2', { mapX: c.lng, mapY: c.lat, radius: Math.min(c.radius || 3000, 5000), contentTypeId: '32', arrange: 'Q', numOfRows: 24 }).catch(() => ({ items: [] }));
-          near.items.forEach(x => add(x));
-        }
-      }
+    let kwItems = kw.items;
+    /* 지역 중심을 못 찾은 경우(상호명 검색 등): 입력어가 이름·주소에 실제로 들어간 것만 남김 */
+    if (!c && areaQ) {
+      const needle = areaQ.replace(/\s+/g, '');
+      const toks = areaQ.split(/\s+/).filter(t => t.length >= 2);
+      kwItems = kwItems.filter(x => {
+        const s = ((x.title || '') + ' ' + (x.addr1 || '') + ' ' + (x.addr2 || '')).replace(/<[^>]*>/g, '').replace(/\s+/g, '');
+        return s.includes(needle) || toks.some(t => s.includes(t));
+      });
+    }
+    let hits = kwItems.filter(x => String(x.contenttypeid) === '32');
+    if (!hits.length) hits = kwItems.filter(x => LODGE_NAME.test(String(x.title || '').replace(/<[^>]*>/g, '')));
+    hits.forEach(add);
+    if (c) {
+      const near = await callTour('locationBasedList2', { mapX: c.lng, mapY: c.lat, radius: Math.min(c.radius || 3000, 5000), contentTypeId: '32', arrange: 'Q', numOfRows: 24 }).catch(() => ({ items: [] }));
+      near.items.forEach(add);
     }
     out.sort(rank);
     const items = finish(out).slice(0, 12);
