@@ -128,8 +128,14 @@ small{font-size:12.5px;color:var(--mut)}
 /* ───── 탐색 결과 ───── */
 #placesMeta{margin:10px 0 2px}
 .place{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:19px;padding:10px 12px 10px 10px;margin-bottom:9px;box-shadow:var(--shadow);animation:rise .5s var(--e) backwards;animation-delay:calc(var(--i)*45ms)}
-.thumb{position:relative;flex:none;width:66px;height:66px;border-radius:14px;overflow:hidden;background:linear-gradient(150deg,var(--acc-soft),var(--line));display:grid;place-items:center;font-size:24px}
-.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.thumb{position:relative;flex:none;width:66px;height:66px;border-radius:14px;overflow:hidden;background:linear-gradient(150deg,var(--acc-soft),var(--line));display:grid;place-items:center;font-size:24px;padding:0;cursor:pointer;transition:transform .25s var(--e),box-shadow .25s;touch-action:manipulation}
+.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .5s var(--e)}
+.thumb:active{transform:scale(.95)}
+.thumb:active img{transform:scale(1.07)}
+.thumb:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (hover:hover){.thumb:hover{box-shadow:0 6px 16px rgba(47,107,255,.18)}.thumb:hover img{transform:scale(1.05)}}
+.zhint{position:absolute;right:4px;bottom:4px;width:19px;height:19px;border-radius:50%;background:rgba(17,24,39,.55);color:#fff;display:grid;place-items:center;pointer-events:none}
+.zhint svg{width:10px;height:10px;display:block}
 .pinfo{flex:1;min-width:0}
 .pname{display:flex;align-items:center;flex-wrap:wrap;gap:0}
 .pname b{font-size:15px;font-weight:600;letter-spacing:-.01em}
@@ -175,6 +181,16 @@ small{font-size:12.5px;color:var(--mut)}
 .tl-time span{font-size:10.5px;color:var(--mut2)}
 .tl-dot{flex:none;width:26px;height:26px;border-radius:50%;background:var(--acc);color:#fff;font-size:12px;font-weight:700;display:grid;place-items:center;margin-top:12px;position:relative;z-index:1;box-shadow:0 0 0 3px var(--bg)}
 .tl-box{flex:1;min-width:0;background:var(--card);border-radius:17px;padding:11px 12px 9px;box-shadow:var(--shadow)}
+.tl-top{display:flex;gap:10px;align-items:flex-start}
+.tl-info{flex:1;min-width:0}
+.tl-thumb{position:relative;flex:none;width:54px;height:54px;border-radius:16px;overflow:hidden;background:linear-gradient(150deg,var(--acc-soft),var(--line));display:grid;place-items:center;font-size:21px;padding:0;cursor:pointer;transition:transform .22s var(--e),box-shadow .22s;touch-action:manipulation}
+.tl-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .45s var(--e)}
+.tl-thumb:active{transform:scale(.93)}
+.tl-thumb:active img{transform:scale(1.07)}
+.tl-thumb:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (hover:hover){.tl-thumb:hover{box-shadow:0 6px 14px rgba(47,107,255,.18)}.tl-thumb:hover img{transform:scale(1.05)}}
+.tl-thumb .zhint{right:3px;bottom:3px;width:16px;height:16px}
+.tl-thumb .zhint svg{width:8px;height:8px}
 .tl-head{display:flex;align-items:center;flex-wrap:wrap;gap:2px}
 .tl-head b{font-size:14.5px;font-weight:600;letter-spacing:-.01em}
 .tl-act{display:flex;gap:6px;margin-top:8px;align-items:center}
@@ -407,6 +423,58 @@ em::after{content:"";position:absolute;left:0;top:54%;height:1.5px;width:0;backg
 #toast{position:fixed;left:50%;bottom:calc(28px + var(--safe-b));z-index:80;transform:translate(-50%,16px);opacity:0;transition:.35s var(--sp);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-size:13.5px;white-space:nowrap;pointer-events:none;max-width:calc(100vw - 40px);overflow:hidden;text-overflow:ellipsis}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 .dot{position:fixed;left:0;top:0;width:10px;height:10px;border-radius:50%;z-index:90;pointer-events:none}
+
+/* ───── 장소 상세 시트 ───── */
+html.ds-lock{overflow:hidden}
+#detailSheet{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center}
+.ds-bg{position:absolute;inset:0;background:rgba(10,14,22,.5);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);animation:fadeIn .28s var(--e)}
+.dsheet{position:relative;width:100%;max-width:480px;max-height:88dvh;display:flex;flex-direction:column;background:var(--card);border-radius:26px 26px 0 0;box-shadow:0 -12px 48px rgba(0,0,0,.28);overflow:hidden;will-change:transform}
+.ds-grip{flex:none;display:flex;justify-content:center;padding:9px 0 7px;cursor:grab;touch-action:none}
+.ds-grip i{width:38px;height:4px;border-radius:99px;background:var(--line);transition:background .2s}
+.ds-grip:active i{background:var(--mut2)}
+.ds-close{position:absolute;top:9px;right:12px;z-index:6;width:34px;height:34px;border-radius:50%;background:rgba(17,24,39,.5);color:#fff;display:grid;place-items:center;font-size:15px;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);transition:transform .2s var(--e),background .2s}
+.ds-close:active{transform:scale(.9)}
+@media (prefers-color-scheme:dark){.ds-close{background:rgba(0,0,0,.55)}}
+.ds-scroll{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.ds-hero{position:relative;margin:0 12px;border-radius:20px;overflow:hidden;background:linear-gradient(150deg,var(--acc-soft),var(--line));aspect-ratio:16/10;max-height:36dvh;display:grid;place-items:center;font-size:52px}
+.ds-gal{display:flex;width:100%;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
+.ds-gal::-webkit-scrollbar{display:none}
+.ds-gal img{flex:none;width:100%;height:100%;object-fit:cover;scroll-snap-align:center;scroll-snap-stop:always}
+.ds-dots{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;gap:4px;pointer-events:none}
+.ds-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 1px 3px rgba(0,0,0,.25);transition:width .25s var(--e),background .25s}
+.ds-dots i.on{width:16px;border-radius:99px;background:#fff}
+.ds-body{padding:14px 20px 6px}
+.ds-pill{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;letter-spacing:.01em;padding:3px 9px;border-radius:99px;background:var(--acc-soft);color:var(--acc-ink)}
+.ds-title{font-size:21px;font-weight:700;letter-spacing:-.025em;line-height:1.32;margin:7px 0 4px}
+.ds-addr{display:flex;align-items:flex-start;gap:5px;width:100%;text-align:left;font-size:12.5px;color:var(--mut);line-height:1.5;padding:0}
+.ds-addr .copyic{font-style:normal;flex:none;font-size:10.5px;font-weight:600;color:var(--acc-ink);background:var(--acc-soft);border-radius:6px;padding:1px 5px;margin-left:3px;white-space:nowrap;transition:transform .2s var(--sp)}
+.ds-addr:active .copyic{transform:scale(.9)}
+.ds-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.ds-link{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;color:var(--acc-ink);background:var(--acc-soft);padding:5px 10px;border-radius:99px}
+.ds-sec{margin-top:16px}
+.ds-sec>h4{font-size:12px;font-weight:700;color:var(--mut2);letter-spacing:.04em;margin-bottom:7px}
+.ds-list{background:var(--bg);border-radius:18px;padding:2px 14px}
+.ds-row{display:flex;gap:10px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line);animation:dsRow .4s var(--e) backwards}
+.ds-row:last-child{border-bottom:0}
+.ds-row .dk{flex:none;width:74px;font-size:12px;color:var(--mut);font-weight:500;line-height:1.45}
+.ds-row .dv{flex:1;min-width:0;font-size:13.5px;line-height:1.5;white-space:pre-line;word-break:break-word}
+.ds-row.hot .dk{color:var(--acc-ink);font-weight:700}
+.ds-row.hot .dv{font-weight:600}
+.ds-row .dv a{font-weight:600;text-decoration:underline;text-underline-offset:2px}
+@keyframes dsRow{from{opacity:0;transform:translateY(6px)}}
+.ds-over{font-size:13.5px;line-height:1.68;white-space:pre-line;color:var(--ink)}
+.ds-over.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.ds-more{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--acc-ink);padding:2px 0}
+.ds-note{font-size:12px;color:var(--mut2);line-height:1.55;background:var(--bg);border-radius:13px;padding:10px 12px;margin-top:12px}
+.ds-skel .sk{height:44px;border-radius:12px;margin-bottom:8px;background:linear-gradient(90deg,var(--bg) 0,var(--line) 40%,var(--bg) 80%);background-size:520px 100%;animation:shimmer 1.25s linear infinite}
+.ds-skel .sk.tall{height:64px}
+.ds-skel .sk.line{height:12px;width:52%;border-radius:6px;margin:16px 0 12px}
+.ds-foot{flex:none;display:flex;gap:8px;padding:10px 16px calc(12px + var(--safe-b));border-top:1px solid var(--line);background:var(--card)}
+.ds-foot a,.ds-foot button{display:flex;align-items:center;justify-content:center;gap:5px;border-radius:14px;padding:13px 10px;font-size:13.5px;font-weight:600;white-space:nowrap;transition:transform .15s var(--e),background .25s,color .25s}
+.ds-foot .kakao{flex:1.25;background:var(--acc-soft);color:var(--acc-ink)}
+.ds-foot .addcourse{flex:1;background:var(--bg);color:var(--ink)}
+.ds-foot .addcourse.on{background:var(--acc);color:#fff}
+.ds-foot a:active,.ds-foot button:active{transform:scale(.97)}
 </style>
 </head>
 <body>
@@ -612,6 +680,20 @@ em::after{content:"";position:absolute;left:0;top:54%;height:1.5px;width:0;backg
       <button data-act="nativeShare" id="nativeShareBtn">공유하기</button>
       <button data-act="closeSheet">닫기</button>
     </div>
+  </div>
+</div>
+
+<!-- 장소 상세 시트 -->
+<div id="detailSheet" hidden>
+  <div class="ds-bg" data-act="closeDetail"></div>
+  <div class="dsheet" role="dialog" aria-modal="true" aria-labelledby="dsTitle" tabindex="-1">
+    <div class="ds-grip" id="dsGrip" aria-hidden="true"><i></i></div>
+    <button type="button" class="ds-close" data-act="closeDetail" aria-label="상세 정보 닫기">✕</button>
+    <div class="ds-scroll" id="dsScroll">
+      <div class="ds-hero" id="dsHero"></div>
+      <div class="ds-body" id="dsBody"></div>
+    </div>
+    <div class="ds-foot" id="dsFoot"></div>
   </div>
 </div>
 
@@ -1045,9 +1127,10 @@ function renderPlaces() {
     return;
   }
   empty.hidden = true;
+  const zh = '<span class="zhint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>';
   wrap.innerHTML = list.map((p, i) => `
     <article class="place in" style="--i:${Math.min(i, 9)}">
-      <div class="thumb">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${(CAT[p.cat] || { e: '📍' }).e}</span></div>
+      <button type="button" class="thumb" data-act="detail" data-id="${esc(p.id)}" aria-label="${esc(p.n)} 상세 정보 보기">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${(CAT[p.cat] || { e: '📍' }).e}</span>${zh}</button>
       <div class="pinfo">
         <div class="pname"><span class="badge ${p.cat}">${(CAT[p.cat] || { l: '장소' }).l}</span><b>${esc(p.n)}</b></div>
         <p class="paddr">${esc(p.addr || '주소 정보 없음')}</p>
@@ -1236,12 +1319,18 @@ function timelineHTML(list) {
 }
 function tlItemHTML(p, i, t, dwell, last) {
   const c = CAT[p.cat] || { l: '장소', e: '📍' };
+  const zh = '<span class="zhint" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></span>';
   return `<li class="tl-item in" data-id="${esc(p.id)}" style="--i:${i}">
     <div class="tl-time"><b>${hm(t)}</b><span>${durTxt(dwell)}</span></div>
     <div class="tl-dot">${i + 1}</div>
     <div class="tl-box">
-      <div class="tl-head"><span class="badge ${p.cat}">${c.l}</span><b>${esc(p.n)}</b></div>
-      <p class="paddr">${esc(p.addr || '주소 정보 없음')}</p>
+      <div class="tl-top">
+        <div class="tl-info">
+          <div class="tl-head"><span class="badge ${p.cat}">${c.l}</span><b>${esc(p.n)}</b></div>
+          <p class="paddr">${esc(p.addr || '주소 정보 없음')}</p>
+        </div>
+        <button type="button" class="tl-thumb" data-act="detail" data-id="${esc(p.id)}" aria-label="${esc(p.n)} 상세 정보 보기">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${c.e}</span>${zh}</button>
+      </div>
       <div class="tl-act">
         <button type="button" data-act="up" data-i="${i}" ${i === 0 ? 'disabled' : ''} aria-label="위로">↑ 위로</button>
         <button type="button" data-act="down" data-i="${i}" ${last ? 'disabled' : ''} aria-label="아래로">↓ 아래로</button>
@@ -2126,6 +2215,273 @@ function doSearch(raw) {
   switchView('#home', '#step2', 1, () => renderStep2(true));
 }
 
+/* ───── 장소 상세 시트 ───── */
+const detailCache = new Map();
+let detailState = { p: null, doc: null, token: 0, lastFocus: null };
+const CT_LABELS = { '12': { l: '관광지', e: '🏛️' }, '14': { l: '문화시설', e: '🎨' }, '15': { l: '축제·행사', e: '🎉' }, '28': { l: '액티비티', e: '🎡' }, '32': { l: '숙박', e: '🏨' }, '38': { l: '쇼핑', e: '🛍️' }, '39': { l: '음식점', e: '🍜' } };
+function detailCat(p, doc) {
+  if (p.cat === 'cafe') return { l: '카페', e: '☕' };
+  const ct = doc && doc.common && doc.common.contentTypeId;
+  if (ct === '39') return { l: '맛집', e: '🍜' };
+  if (ct && CT_LABELS[ct]) return CT_LABELS[ct];
+  return CAT[p.cat] || { l: '장소', e: '📍' };
+}
+function detailApiURL(p) {
+  let u = '/api/tour?mode=detail&contentId=' + encodeURIComponent(p.id);
+  const ct = String(p.ctid || '');
+  if (/^\d{1,3}$/.test(ct)) u += '&contentTypeId=' + encodeURIComponent(ct);
+  return u;
+}
+function fetchDetail(p) {
+  if (detailCache.has(p.id)) return detailCache.get(p.id);
+  if (!/^\d{1,12}$/.test(String(p.id))) return Promise.reject(Object.assign(new Error('이 장소는 관광공사 상세 데이터에 등록되어 있지 않아요.'), { local: true }));
+  const pr = fetch(detailApiURL(p), { headers: { Accept: 'application/json' } })
+    .then(async res => {
+      let j = null; try { j = await res.json(); } catch (e) { j = null; }
+      if (!j || j.ok === false || !res.ok) {
+        const err = new Error((j && j.message) || '상세 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+        err.notFound = !!(j && j.error === 'not_found');
+        throw err;
+      }
+      return j;
+    })
+    .catch(err => { detailCache.delete(p.id); throw err; });
+  detailCache.set(p.id, pr);
+  if (detailCache.size > 60) { const k = detailCache.keys().next().value; if (k !== p.id) detailCache.delete(k); }
+  return pr;
+}
+function detailHeaderHTML(p, doc) {
+  const c = (doc && doc.common) || {};
+  const cat = detailCat(p, doc);
+  const title = c.title || p.n || '장소';
+  const addr = c.addr || p.addr || '';
+  const tel = c.tel || '';
+  const hp = c.homepage || '';
+  let h = `<span class="ds-pill">${cat.e} ${esc(cat.l)}</span>` + `<h3 class="ds-title" id="dsTitle">${esc(title)}</h3>`;
+  if (addr) h += `<button type="button" class="ds-addr" data-act="copyAddr" data-addr="${esc(addr)}" aria-label="주소 복사"><span>${esc(addr)}</span><i class="copyic" aria-hidden="true">복사</i></button>`;
+  const links = [];
+  if (tel) links.push(`<a class="ds-link" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}">☎ ${esc(tel)}</a>`);
+  if (/^https?:\/\//i.test(hp)) links.push(`<a class="ds-link" href="${esc(hp)}" target="_blank" rel="noopener">홈페이지</a>`);
+  if (links.length) h += `<div class="ds-links">${links.join('')}</div>`;
+  return h;
+}
+function detailValueHTML(v) {
+  const s = String(v || '');
+  if (/^https?:\/\/\S+$/i.test(s)) return `<a href="${esc(s)}" target="_blank" rel="noopener">${esc(s)}</a>`;
+  return esc(s);
+}
+function detailLoadingHTML(p) {
+  const cat = CAT[p.cat] || { l: '장소', e: '📍' };
+  return `<span class="ds-pill">${cat.e} ${esc(cat.l)}</span>` +
+    `<h3 class="ds-title" id="dsTitle">${esc(p.n || '장소')}</h3>` +
+    (p.addr ? `<div class="ds-addr"><span>${esc(p.addr)}</span></div>` : '') +
+    `<div class="ds-skel" role="status" aria-live="polite" aria-label="상세 정보를 불러오는 중"><div class="sk line"></div><div class="sk tall"></div><div class="sk"></div><div class="sk"></div></div>`;
+}
+function renderDetailHero(p, doc) {
+  const hero = $('#dsHero'); if (!hero) return;
+  const imgs = [];
+  const push = u => { const s = String(u || '').trim().replace(/^http:\/\//, 'https://'); if (/^https:\/\//i.test(s) && !imgs.includes(s)) imgs.push(s); };
+  if (doc && Array.isArray(doc.images)) doc.images.forEach(push);
+  if (!imgs.length && doc && doc.common && doc.common.image) push(doc.common.image);
+  if (!imgs.length) push(p.img);
+  if (imgs.length === 1 && hero.dataset.src === imgs[0]) return;
+  if (!imgs.length) {
+    hero.dataset.src = '';
+    hero.innerHTML = `<span aria-hidden="true">${(CAT[p.cat] || { e: '📍' }).e}</span>`;
+    return;
+  }
+  hero.dataset.src = imgs.length === 1 ? imgs[0] : '';
+  const title = (doc && doc.common && doc.common.title) || p.n || '';
+  hero.innerHTML = `<div class="ds-gal" id="dsGal">${imgs.map(u => `<img src="${esc(u)}" alt="${esc(title)}" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">`).join('')}</div>` +
+    (imgs.length > 1 ? `<div class="ds-dots" aria-hidden="true">${imgs.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>` : '');
+  const gal = $('#dsGal');
+  if (gal && imgs.length > 1) {
+    let raf = 0;
+    gal.addEventListener('scroll', () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const i = clamp(Math.round(gal.scrollLeft / Math.max(1, gal.clientWidth)), 0, imgs.length - 1);
+        $$('#dsHero .ds-dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+      });
+    }, { passive: true });
+  }
+}
+function renderDetailBody(p, doc) {
+  const c = doc.common || {};
+  const details = Array.isArray(doc.details) ? doc.details : [];
+  let h = detailHeaderHTML(p, doc);
+  if (details.length) {
+    h += `<div class="ds-sec"><h4>장소 정보</h4><div class="ds-list">` + details.map((d, i) =>
+      `<div class="ds-row ${i < 3 ? 'hot' : ''}" style="animation-delay:${Math.min(i, 8) * 35}ms"><span class="dk">${esc(d.label)}</span><div class="dv">${detailValueHTML(d.value)}</div></div>`).join('') + `</div></div>`;
+  }
+  if (c.overview) {
+    const long = c.overview.length > 150;
+    h += `<div class="ds-sec"><h4>소개</h4><div class="ds-over ${long ? 'clamp' : ''}" id="dsOver">${esc(c.overview)}</div>` +
+      (long ? `<button type="button" class="ds-more" data-act="toggleOver" id="dsMoreBtn">더 보기</button>` : '') + `</div>`;
+  }
+  if (details.length < 2) h += `<div class="ds-note">일부 정보는 관광공사 데이터에 등록되어 있지 않아요.</div>`;
+  $('#dsBody').innerHTML = h;
+}
+function renderDetailError(p, err) {
+  const local = !!(err && err.local);
+  const notFound = !!(err && err.notFound);
+  const msg = local ? '이 장소는 관광공사 상세 데이터에 등록되어 있지 않아요.'
+    : notFound ? '관광공사에 등록된 상세 정보가 없어요.'
+      : '상세 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+  $('#dsBody').innerHTML = detailHeaderHTML(p, null) + `<div class="ds-note">${esc(msg)}</div>` +
+    ((!local && !notFound) ? `<button type="button" class="ds-more" data-act="retryDetail">다시 시도</button>` : '');
+}
+function renderDetailFoot(p, doc) {
+  const c = (doc && doc.common) || {};
+  const title = c.title || p.n || '';
+  const lat = +c.mapy || +p.lat, lng = +c.mapx || +p.lng;
+  const addr = c.addr || p.addr || '';
+  const mapHref = (isFinite(lat) && isFinite(lng) && lat && lng)
+    ? `https://map.kakao.com/link/map/${encodeURIComponent(cleanName(title))},${lat},${lng}`
+    : 'https://map.kakao.com/?q=' + encodeURIComponent([title, addr].filter(Boolean).join(' '));
+  const inPlan = (S.plan[S.day] || []).some(x => x.id === p.id);
+  $('#dsFoot').innerHTML =
+    `<a class="kakao" href="${esc(mapHref)}" target="_blank" rel="noopener">카카오맵에서 자세히 보기 →</a>` +
+    `<button type="button" class="addcourse ${inPlan ? 'on' : ''}" id="detailToggleBtn" data-act="detailToggle" aria-pressed="${inPlan}">${inPlan ? '담김 ✓' : '＋ 코스 담기'}</button>`;
+}
+function updateDetailToggle() {
+  const p = detailState.p, btn = $('#detailToggleBtn'); if (!p || !btn) return;
+  const on = (S.plan[S.day] || []).some(x => x.id === p.id);
+  btn.classList.toggle('on', on);
+  btn.setAttribute('aria-pressed', String(on));
+  btn.textContent = on ? '담김 ✓' : '＋ 코스 담기';
+}
+function applyDetail(doc) {
+  const p = detailState.p; if (!p) return;
+  detailState.doc = doc;
+  renderDetailHero(p, doc);
+  renderDetailBody(p, doc);
+  renderDetailFoot(p, doc);
+}
+function openDetail(id) {
+  const key = String(id);
+  const p = S.places.find(x => x.id === key) || S.plan.flat().find(x => x.id === key);
+  if (!p) return;
+  detailState.token++;
+  const token = detailState.token;
+  detailState.p = p; detailState.doc = null;
+  detailState.lastFocus = document.activeElement;
+  const box = $('#detailSheet'), sheet = box.querySelector('.dsheet');
+  $('#dsScroll').scrollTop = 0;
+  if (sheet) sheet.style.transform = '';
+  renderDetailHero(p, null);
+  $('#dsBody').innerHTML = detailLoadingHTML(p);
+  renderDetailFoot(p, null);
+  box.hidden = false;
+  document.documentElement.classList.add('ds-lock');
+  if (!REDUCE) {
+    anim(box.querySelector('.ds-bg'), [{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: EASE });
+    anim(sheet, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 430, easing: 'cubic-bezier(.22,1,.36,1)' });
+  }
+  setTimeout(() => { const cb = box.querySelector('.ds-close'); if (cb) { try { cb.focus({ preventScroll: true }); } catch (e) { } } }, 70);
+  fetchDetail(p)
+    .then(doc => { if (token !== detailState.token) return; applyDetail(doc); })
+    .catch(err => { if (token !== detailState.token) return; renderDetailError(p, err); });
+}
+function closeDetail() {
+  const box = $('#detailSheet');
+  if (!box || box.hidden) return;
+  detailState.token++;
+  document.documentElement.classList.remove('ds-lock');
+  const sheet = box.querySelector('.dsheet');
+  if (sheet) sheet.style.transform = '';
+  const finish = () => {
+    box.hidden = true;
+    detailState.p = null; detailState.doc = null;
+    const lf = detailState.lastFocus; detailState.lastFocus = null;
+    if (lf && lf.focus) { try { lf.focus({ preventScroll: true }); } catch (e) { } }
+  };
+  if (REDUCE || !sheet || typeof sheet.animate !== 'function') { finish(); return; }
+  let done = false;
+  const fin = () => { if (done) return; done = true; finish(); };
+  anim(box.querySelector('.ds-bg'), [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-out' });
+  const a = anim(sheet, [{ transform: 'none' }, { transform: 'translateY(100%)' }], { duration: 240, easing: 'cubic-bezier(.4,0,1,1)' });
+  if (a) { a.onfinish = fin; setTimeout(fin, 320); } else fin();
+}
+function retryDetail() {
+  const p = detailState.p; if (!p) return;
+  detailCache.delete(p.id);
+  detailState.token++;
+  const token = detailState.token;
+  $('#dsBody').innerHTML = detailLoadingHTML(p);
+  fetchDetail(p)
+    .then(doc => { if (token !== detailState.token) return; applyDetail(doc); })
+    .catch(err => { if (token !== detailState.token) return; renderDetailError(p, err); });
+}
+function toggleOverview() {
+  const o = $('#dsOver'), b = $('#dsMoreBtn'); if (!o || !b) return;
+  const clamped = o.classList.toggle('clamp');
+  b.textContent = clamped ? '더 보기' : '접기';
+}
+async function copyText(t) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { }
+  if (!ok) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); ok = document.execCommand('copy'); ta.remove();
+    } catch (e) { }
+  }
+  return ok;
+}
+function toggleDetailPlace() {
+  const p = detailState.p; if (!p) return;
+  if (!S.plan[S.day]) S.plan[S.day] = [];
+  const list = S.plan[S.day];
+  const idx = list.findIndex(x => x.id === p.id);
+  if (idx >= 0) {
+    list.splice(idx, 1);
+    if (S.courseIdx >= 0) S.edited = true;
+    save(); markAdded(p.id, false);
+    toast(`${S.day + 1}일차에서 뺐어요`);
+  } else {
+    list.push({ id: String(p.id), n: String(p.n || ''), addr: String(p.addr || ''), img: String(p.img || ''), lat: +p.lat || 0, lng: +p.lng || 0, cat: CAT[p.cat] ? p.cat : 'spot' });
+    if (S.courseIdx >= 0) S.edited = true;
+    save(); markAdded(p.id, true);
+    toast(`${S.day + 1}일차에 담았어요`);
+  }
+  updateDetailToggle();
+  if (view.tab === 1) { animateDetail = false; renderCourses(); }
+  else if (view.tab === 0) { renderCourses(); }
+}
+/* 시트 위쪽 손잡이를 아래로 끌어 닫기 */
+(function initDetailDrag() {
+  const grip = $('#dsGrip'), sheet = $('#detailSheet .dsheet');
+  if (!grip || !sheet) return;
+  let sy = 0, dy = 0, t0 = 0, active = false;
+  const down = e => {
+    if (e.button != null && e.button !== 0) return;
+    active = true; sy = e.clientY; dy = 0; t0 = performance.now();
+    sheet.style.transition = 'none';
+    try { grip.setPointerCapture(e.pointerId); } catch (err) { }
+  };
+  const move = e => {
+    if (!active) return;
+    dy = Math.max(0, e.clientY - sy);
+    sheet.style.transform = `translateY(${dy}px)`;
+  };
+  const up = () => {
+    if (!active) return;
+    active = false;
+    sheet.style.transition = '';
+    const dt = Math.max(1, performance.now() - t0);
+    const fast = dy / dt > 0.55;
+    sheet.style.transform = '';
+    if (dy > 110 || (fast && dy > 30)) closeDetail();
+    else if (dy > 0 && !REDUCE) anim(sheet, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.22,1,.36,1)' });
+  };
+  grip.addEventListener('pointerdown', down);
+  grip.addEventListener('pointermove', move);
+  grip.addEventListener('pointerup', up);
+  grip.addEventListener('pointercancel', up);
+})();
+
 /* ───── 이벤트 ───── */
 document.addEventListener('click', e => {
   const el = e.target.closest('[data-act]'); if (!el) return;
@@ -2172,6 +2528,24 @@ document.addEventListener('click', e => {
   else if (a === 'nativeShare') nativeShare();
   else if (a === 'retry') loadPlaces(S.region || $('#q').value, { force: true });
   else if (a === 'auth') { if (window.YJ && YJ.authClick) YJ.authClick(); }
+  else if (a === 'detail') openDetail(el.dataset.id);
+  else if (a === 'closeDetail') closeDetail();
+  else if (a === 'copyAddr') { const addr = el.dataset.addr || ''; if (addr) copyText(addr).then(ok => toast(ok ? '주소를 복사했어요' : '주소를 복사하지 못했어요')); }
+  else if (a === 'toggleOver') toggleOverview();
+  else if (a === 'detailToggle') toggleDetailPlace();
+  else if (a === 'retryDetail') retryDetail();
+});
+document.addEventListener('keydown', e => {
+  const ds = $('#detailSheet');
+  if (!ds || ds.hidden) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeDetail(); return; }
+  if (e.key === 'Tab') {
+    const f = $$('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])', ds).filter(x => x.offsetParent !== null);
+    if (!f.length) return;
+    const first = f[0], last = f[f.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
 });
 document.addEventListener('input', e => {
   const t = e.target;

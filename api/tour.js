@@ -16,6 +16,9 @@
  * 호환:
  *   - ?q=&cat=all|spot|food|cafe|play (신규)
  *   - ?city=&spot=&type=12|39 (구버전 호출) → 예전처럼 배열 [{n,img}, ...] 반환
+ * 상세:
+ *   - ?mode=detail&contentId=&contentTypeId= → { ok, common:{...}, images:[...], details:[{key,label,value}] }
+ *     (detailCommon2 + detailIntro2 + detailImage2, KorService2 실측 파라미터 기준)
  */
 const BASE = 'https://apis.data.go.kr/B551011/KorService2/';
 const CATS = ['spot', 'food', 'cafe', 'play'];
@@ -223,6 +226,7 @@ function norm(x, cat) {
     lat,
     lng,
     cat,
+    ctid: String(x.contenttypeid || ''),
     mapUrl: mapUrl(title, lat, lng),
     _mod: String(x.modifiedtime || ''),
     _dist: +x.dist || 0,
@@ -426,6 +430,167 @@ async function stay(q, res, pxLat, pxLng) {
   }
 }
 
+/* ───── 장소 상세정보: GET /api/tour?mode=detail&contentId=..&contentTypeId=.. ─────
+ * KorService2 실측 (2027-01-02):
+ *   - detailCommon2 는 contentId, numOfRows, pageNo 만 받는다 (defaultYN 등 예전 플래그는 INVALID_REQUEST_PARAMETER_ERROR)
+ *   - detailIntro2 는 contentId + contentTypeId 로 유형별 소개정보 1건을 준다
+ *   - detailImage2 는 contentId, imageYN, numOfRows (subImageYN 은 deprecated)
+ * 세 요청을 병렬로 보내고, contentTypeId 가 없으면 detailCommon2 의 contenttypeid 로 detailIntro2 를 이어 부른다.
+ * -> { ok, source, common:{id,contentTypeId,title,addr,tel,homepage,overview,image,mapx,mapy}, images:[url], details:[{key,label,value}] } */
+const DETAIL_SPEC = {
+  '39': [
+    ['firstmenu', '대표메뉴'], ['treatmenu', '취급메뉴'], ['opentimefood', '영업시간'], ['restdatefood', '휴무일'],
+    ['packing', '포장'], ['parkingfood', '주차'], ['infocenterfood', '문의전화'], ['reservationfood', '예약'],
+  ],
+  '28': [
+    ['usefeeleports', '이용요금'], ['usetimeleports', '이용시간'], ['restdateleports', '휴무일'], ['openperiod', '운영기간'],
+    ['reservation', '예약'], ['parking', '주차', 'parkingleports', 'parkingfeeleports'], ['infocenterleports', '문의전화'],
+  ],
+  '12': [
+    ['usetime', '이용시간'], ['restdate', '휴무일'], ['expguide', '체험안내'], ['expagerange', '이용연령'],
+    ['parking', '주차'], ['infocenter', '문의전화'],
+  ],
+  '14': [
+    ['usefee', '이용요금'], ['usetimeculture', '이용시간'], ['restdateculture', '휴관일'], ['spendtime', '관람소요시간'],
+    ['parking', '주차', 'parkingculture', 'parkingfee'], ['infocenterculture', '문의전화'],
+  ],
+  '15': [
+    ['usetimefestival', '이용요금'], ['playtime', '관람시간'], ['eventperiod', '행사기간'], ['eventplace', '행사장소'],
+    ['agelimit', '관람연령'], ['sponsor1tel', '문의전화'], ['program', '프로그램'],
+  ],
+  '38': [
+    ['saleitem', '판매품목'], ['opentime', '영업시간'], ['restdateshopping', '휴무일'],
+    ['parkingshopping', '주차'], ['infocentershopping', '문의전화'],
+  ],
+  '32': [
+    ['checkintime', '체크인'], ['checkouttime', '체크아웃'], ['roomcount', '객실수'], ['roomtype', '객실유형'],
+    ['parkinglodging', '주차'], ['subfacility', '부대시설'], ['reservationurl', '예약'], ['infocenterlodging', '문의전화'],
+  ],
+};
+
+function decodeEntities(s) {
+  return String(s || '').replace(/&(#x[0-9a-f]+|#\d+|nbsp|amp|lt|gt|quot|apos);/gi, (m, e) => {
+    const k = e.toLowerCase();
+    if (k === 'nbsp') return ' ';
+    if (k === 'amp') return '&';
+    if (k === 'lt') return '<';
+    if (k === 'gt') return '>';
+    if (k === 'quot') return '"';
+    if (k === 'apos') return "'";
+    if (k.startsWith('#x')) return String.fromCharCode(parseInt(k.slice(2), 16) || 32);
+    if (k.startsWith('#')) return String.fromCharCode(parseInt(k.slice(1), 10) || 32);
+    return m;
+  });
+}
+
+function cleanText(s) {
+  if (s == null) return '';
+  let t = String(s);
+  if (!t) return '';
+  t = t.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n').replace(/<[^>]*>/g, ' ');
+  t = decodeEntities(t);
+  return t.split('\n').map(line => line.replace(/[ \t\u00a0]+/g, ' ').trim()).filter(Boolean).join('\n').trim();
+}
+
+function detailHomepage(s) {
+  const raw = String(s || '');
+  if (!raw.trim()) return '';
+  const m = raw.match(/href\s*=\s*["']([^"']+)["']/i);
+  const url = cleanText(m ? m[1] : raw).split(/\s+/)[0] || '';
+  return /^https?:\/\//i.test(url) ? url.slice(0, 300) : cleanText(raw).slice(0, 300);
+}
+
+function ymdDot(s) {
+  const t = String(s || '').replace(/\D/g, '');
+  return t.length === 8 ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : '';
+}
+
+function detailPeriod(a, b) {
+  const s = ymdDot(a), e = ymdDot(b);
+  if (s && e && s !== e) return `${s} ~ ${e}`;
+  return s || e;
+}
+
+function detailCommon(c0, ctFallback) {
+  const title = cleanText(c0.title);
+  const addr = [c0.addr1, c0.addr2].map(cleanText).filter(Boolean).join(' ');
+  let img = String(c0.firstimage || c0.firstimage2 || '').trim().replace(/^http:\/\//, 'https://');
+  if (!/^https:\/\//i.test(img)) img = '';
+  const mapx = parseFloat(c0.mapx), mapy = parseFloat(c0.mapy);
+  return {
+    id: String(c0.contentid || ''),
+    contentTypeId: String(ctFallback || c0.contenttypeid || ''),
+    title,
+    addr,
+    tel: cleanText(c0.tel).slice(0, 60),
+    homepage: detailHomepage(c0.homepage),
+    overview: cleanText(c0.overview).slice(0, 4000),
+    image: img,
+    mapx: isFinite(mapx) ? +mapx.toFixed(6) : null,
+    mapy: isFinite(mapy) ? +mapy.toFixed(6) : null,
+  };
+}
+
+function detailGallery(commonImg, imageItems) {
+  const out = [], seen = new Set();
+  const add = u => {
+    const s = String(u || '').trim().replace(/^http:\/\//, 'https://');
+    if (!/^https:\/\//i.test(s)) return;
+    const k = s.toLowerCase();
+    if (seen.has(k)) return;
+    seen.add(k); out.push(s);
+  };
+  add(commonImg);
+  (imageItems || []).forEach(x => add(x && x.originimgurl));
+  return out.slice(0, 8);
+}
+
+function detailFields(ctid, raw) {
+  const spec = DETAIL_SPEC[String(ctid || '')];
+  if (!spec || !raw) return [];
+  const out = [];
+  for (const [key, label, ...alts] of spec) {
+    const vals = [];
+    for (const k of [key, ...alts]) {
+      const v = cleanText(raw[k]);
+      if (v && !vals.includes(v)) vals.push(v);
+    }
+    if (vals.length) out.push({ key, label, value: vals.join(' · ').slice(0, 800) });
+  }
+  return out;
+}
+
+async function detail(query, res) {
+  const contentId = String(query.contentId || '').trim();
+  const ctQuery = String(query.contentTypeId || query.ctid || '').trim();
+  if (!/^\d{1,12}$/.test(contentId)) return send(res, 400, { ok: false, error: 'invalid_content_id', message: '장소 ID가 올바르지 않아요.' }, 'no-store');
+  if (ctQuery && !/^\d{1,3}$/.test(ctQuery)) return send(res, 400, { ok: false, error: 'invalid_content_type', message: '장소 유형이 올바르지 않아요.' }, 'no-store');
+  if (!process.env.TOUR_API_KEY) return send(res, 503, { ok: false, error: 'unavailable', message: '상세 정보를 지금은 불러올 수 없어요.' }, 'no-store');
+  try {
+    const commonP = callTour('detailCommon2', { contentId, numOfRows: 10, pageNo: 1 });
+    const imageP = callTour('detailImage2', { contentId, imageYN: 'Y', numOfRows: 12, pageNo: 1 }).catch(() => ({ items: [] }));
+    const introP = ctQuery ? callTour('detailIntro2', { contentId, contentTypeId: ctQuery, numOfRows: 10, pageNo: 1 }).catch(() => ({ items: [] })) : null;
+    const commonRes = await commonP;
+    const c0 = commonRes.items[0];
+    if (!c0 || !c0.contentid) return send(res, 200, { ok: false, error: 'not_found', message: '관광공사에 등록된 상세 정보가 없어요.' }, 'public, s-maxage=300');
+    const contentTypeId = String(ctQuery || c0.contenttypeid || '');
+    const introRes = introP ? await introP : (contentTypeId ? await callTour('detailIntro2', { contentId, contentTypeId, numOfRows: 10, pageNo: 1 }).catch(() => ({ items: [] })) : { items: [] });
+    const imageRes = await imageP;
+    const common = detailCommon(c0, contentTypeId);
+    const rawIntro = (introRes.items && introRes.items[0]) || null;
+    let details = [];
+    if (rawIntro) {
+      const raw = { ...rawIntro, eventperiod: detailPeriod(rawIntro.eventstartdate, rawIntro.eventenddate) };
+      details = detailFields(contentTypeId, raw);
+    }
+    const images = detailGallery(common.image, imageRes.items);
+    return send(res, 200, { ok: true, source: 'tourapi', common, images, details }, 'public, s-maxage=3600, stale-while-revalidate=86400');
+  } catch (e) {
+    console.error('[tour] detail error', e && e.message);
+    return send(res, 502, { ok: false, error: 'upstream', message: '상세 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' }, 'no-store');
+  }
+}
+
 module.exports = async (req, res) => {
   const query = req.query || {};
   if (query.city != null && query.spot != null && query.q == null) return legacy(req, res);
@@ -433,6 +598,7 @@ module.exports = async (req, res) => {
   const q = String(query.q || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (query.mode === 'suggest') return suggest(q, res);
   if (query.mode === 'stay') return stay(q, res, parseFloat(query.lat), parseFloat(query.lng));
+  if (query.mode === 'detail') return detail(query, res);
   const cat = String(query.cat || 'all').toLowerCase();
   if (!q) return send(res, 400, { ok: false, items: [], source: 'error', region: '', message: '어디로 떠나고 싶으신가요? 동·구·시 이름을 입력해 주세요.', center: null, counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 });
   if (!CATS.includes(cat) && cat !== 'all') return send(res, 400, { ok: false, items: [], source: 'error', region: q, message: '지원하지 않는 카테고리예요.', center: null, counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 });
