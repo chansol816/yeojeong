@@ -17,12 +17,41 @@
     if (window.kakao && window.kakao.maps) return Promise.resolve(window.kakao);
     if (kakaoPromise) return kakaoPromise;
     if (!C.KAKAO_JS_KEY) { kakaoPromise = Promise.resolve(null); return kakaoPromise; }
-    kakaoPromise = loadScript('https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + encodeURIComponent(C.KAKAO_JS_KEY) + '&autoload=false')
+    kakaoPromise = loadScript('https://dapi.kakao.com/v2/maps/sdk.js?appkey=' + encodeURIComponent(C.KAKAO_JS_KEY) + '&autoload=false&libraries=services')
       .then(() => new Promise(res => {
         try { window.kakao.maps.load(() => res(window.kakao)); } catch (e) { res(null); }
       }))
       .catch(() => null);
     return kakaoPromise;
+  };
+
+  /* 카카오 로컬(Places) 키워드 검색 — 숙소 검색용. 실패/미지원이면 빈 배열 (호출부에서 TourAPI 대체) */
+  YJ.searchPlaces = function (query) {
+    const q = String(query || '').trim();
+    if (!q) return Promise.resolve([]);
+    return YJ.loadKakao().then(function (k) {
+      return new Promise(function (resolve) {
+        var done = false;
+        var finish = function (v) { if (!done) { done = true; resolve(v); } };
+        if (!k || !k.maps || !k.maps.services || !k.maps.services.Places) { finish([]); return; }
+        var timer = setTimeout(function () { finish([]); }, 6500);
+        try {
+          var ps = new k.maps.services.Places();
+          ps.keywordSearch(q, function (data, status) {
+            clearTimeout(timer);
+            if (status === k.maps.services.Status.OK && Array.isArray(data)) {
+              finish(data.map(function (d) {
+                return {
+                  id: 'kakao-' + (d.id || d.place_name), n: d.place_name,
+                  addr: d.road_address_name || d.address_name || '',
+                  lat: +d.y, lng: +d.x, cat: d.category_name || '', src: 'kakao',
+                };
+              }));
+            } else finish([]);
+          }, { size: 10 });
+        } catch (e) { clearTimeout(timer); finish([]); }
+      });
+    }).catch(function () { return []; });
   };
 
   /* ───── Supabase 로그인 + trips 저장 ───── */

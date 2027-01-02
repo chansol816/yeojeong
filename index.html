@@ -159,10 +159,14 @@ small{font-size:12.5px;color:var(--mut)}
 .dchip{flex:none;padding:8px 14px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:500;color:var(--mut)}
 .dchip i{font-style:normal;font-size:11.5px;opacity:.7;margin-left:2px}
 .dchip.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
-.map{position:relative;height:230px;border-radius:22px;overflow:hidden;background:var(--line);box-shadow:var(--shadow);margin-bottom:14px}
+.map{position:relative;height:250px;border-radius:22px;overflow:hidden;background:var(--line);box-shadow:var(--shadow);margin-bottom:14px}
 .map.off{display:grid;place-items:center}
-.mapoff{font-size:12.5px;color:var(--mut);text-align:center;line-height:1.6;padding:16px}
+.mapcanvas{position:absolute;inset:0}
+.mapoff{position:relative;z-index:1;font-size:12.5px;color:var(--mut);text-align:center;line-height:1.6;padding:16px}
+.maplegend{position:absolute;top:10px;left:10px;z-index:6;display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.93);color:#1f2937;font-size:10.5px;font-weight:600;letter-spacing:-.01em;padding:4px 10px;border-radius:99px;box-shadow:0 2px 8px rgba(0,0,0,.14);pointer-events:none;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (prefers-color-scheme:dark){.maplegend{background:rgba(24,31,43,.93);color:#e8edf7}}
 .pin{display:grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:99px;background:var(--acc);color:#fff;font-size:12px;font-weight:700;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.3);font-family:'IBM Plex Sans KR',sans-serif}
+.pin.pin-lodge{background:var(--ink);color:var(--bg);padding:0 9px;font-size:11px;letter-spacing:-.01em}
 #timeline{position:relative}
 .tl-item{display:flex;gap:10px;align-items:flex-start;animation:rise .45s var(--e) backwards;animation-delay:calc(var(--i)*50ms)}
 .noanim .tl-item,.noanim .leg{animation:none!important}
@@ -341,9 +345,46 @@ em::after{content:"";position:absolute;left:0;top:54%;height:1.5px;width:0;backg
 .pcount b{font-size:40px;letter-spacing:-.03em;min-width:58px;text-align:center;font-variant-numeric:tabular-nums;line-height:1;display:inline-block}
 .pcount b.pop{animation:pop .35s var(--sp)}
 .pcount span{font-size:15px;color:var(--mut);margin-left:-10px}
-.quickchips{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
-.qchip{padding:10px 4px;border-radius:13px;background:var(--bg);border:1.5px solid transparent;font-size:13px;font-weight:500;color:var(--mut);text-align:center}
-.qchip.on{background:var(--acc-soft);border-color:var(--acc);color:var(--acc-ink);font-weight:600}
+.pcount.big{gap:20px;margin:6px 0 4px}
+.pcount.big button{width:56px;height:56px;font-size:24px;box-shadow:inset 0 0 0 1px var(--line),0 4px 14px rgba(17,24,39,.05)}
+.pcount.big b{font-size:56px;min-width:86px}
+.pcount.big span{font-size:18px;margin-left:-14px}
+.peoplepick{display:grid;place-items:center;padding:30px 18px 34px}
+.flowcue{flex:none;display:flex;align-items:center;justify-content:center;gap:5px;padding:2px 18px 0;font-size:12.5px;font-weight:600;letter-spacing:-.01em;color:var(--acc-ink)}
+.flowcue::before{content:"✦";font-size:10px;color:var(--acc);opacity:.85}
+.flowcue.anim{animation:cueIn .6s var(--e) both}
+@keyframes cueIn{from{opacity:0;transform:translateY(7px)}60%{opacity:1}to{opacity:1;transform:none}}
+/* Step4 숙소 검색 */
+.staybar{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:4px 5px 4px 14px;box-shadow:var(--shadow);transition:border-color .25s,box-shadow .25s}
+.staybar:focus-within{border-color:var(--acc);box-shadow:0 0 0 4px var(--acc-soft)}
+.staybar .sic{flex:none;width:19px;height:19px;color:var(--mut2)}
+.staybar input{flex:1;min-width:0;padding:11px 0;font-size:15px;background:none;outline:none;-webkit-appearance:none}
+.staybar input::-webkit-search-cancel-button,.staybar input::-webkit-search-decoration{-webkit-appearance:none;display:none}
+.staybar input::placeholder{color:var(--mut2);opacity:1}
+.staybar .sbtn{flex:none;width:38px;height:38px;border-radius:12px;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:16px;font-weight:700;box-shadow:0 5px 14px rgba(47,107,255,.28)}
+.staylist{margin:12px 0 0;display:flex;flex-direction:column;gap:8px}
+.stay-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border-radius:16px;padding:10px 11px;box-shadow:var(--shadow);border:1.5px solid transparent;transition:border-color .2s,background .2s,transform .15s;animation:rise .4s var(--e) backwards;animation-delay:calc(var(--i,0)*40ms)}
+.stay-item.on{border-color:var(--acc);background:var(--acc-soft)}
+.stay-item .sug-ic{background:var(--bg)}
+.stay-item.on .sug-ic{background:var(--acc)}
+.stay-item .sug-tag{background:var(--bg);color:var(--mut)}
+.stay-item.on .sug-tag{background:var(--acc);color:#fff}
+.stayhint{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);padding:12px 4px;line-height:1.55}
+.minidots{display:inline-flex;gap:3px}
+.minidots i{width:5px;height:5px;border-radius:50%;background:var(--acc);opacity:.25;animation:pulseDot 1.1s ease-in-out infinite}
+.minidots i:nth-child(2){animation-delay:.14s}
+.minidots i:nth-child(3){animation-delay:.28s}
+.staynone{display:flex;align-items:center;gap:11px;width:100%;text-align:left;margin-top:16px;background:var(--card);border-radius:18px;padding:13px 14px;border:1.5px dashed var(--line);transition:border-color .25s,background .25s}
+.staynone.on{border:1.5px solid var(--acc);background:var(--acc-soft)}
+.staynone .sn-ic{flex:none;width:38px;height:38px;border-radius:12px;background:var(--bg);display:grid;place-items:center;font-size:18px}
+.staynone.on .sn-ic{background:var(--acc)}
+.staynone .sn-tx{flex:1;min-width:0}
+.staynone b{display:block;font-size:14.5px;font-weight:600}
+.staynone small{display:block;font-size:11.5px;color:var(--mut);margin-top:2px;line-height:1.4}
+.staynone .sn-ck{flex:none;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:12px;color:transparent;transition:.25s}
+.staynone.on .sn-ck{background:var(--acc);border-color:var(--acc);color:#fff}
+.staypill{max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.pulse .sub{font-size:11.5px;color:var(--mut2);margin-top:-4px}
 .vibes{display:flex;flex-wrap:wrap;gap:8px}
 .vibe{display:flex;align-items:center;gap:6px;padding:11px 14px;border-radius:15px;background:var(--bg);border:1.5px solid transparent;font-size:13.5px;font-weight:500;color:var(--ink)}
 .vibe i{font-style:normal;font-size:16px;line-height:1}
@@ -389,9 +430,10 @@ em::after{content:"";position:absolute;left:0;top:54%;height:1.5px;width:0;backg
 <section id="step2" class="view flow" data-step="2" hidden>
   <header class="flowtop">
     <button type="button" class="faback" data-act="toHome" aria-label="홈으로" title="홈으로"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-    <div class="fsteps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="fsteps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <span class="flowloc" id="step2Loc">여행지</span>
   </header>
+  <p class="flowcue">좋아요, 시작해 볼까요?</p>
   <div class="flowhead">
     <h2>언제 떠나시나요?</h2>
     <p class="flowsum" id="calSummary" aria-live="polite">출발일과 도착일을 눌러 주세요</p>
@@ -403,33 +445,67 @@ em::after{content:"";position:absolute;left:0;top:54%;height:1.5px;width:0;backg
   </div>
 </section>
 
-<!-- ═══════════ STEP 3: 인원 · 분위기 ═══════════ -->
+<!-- ═══════════ STEP 3: 인원 ═══════════ -->
 <section id="step3" class="view flow" data-step="3" hidden>
   <header class="flowtop">
     <button type="button" class="faback" data-act="backStep2" aria-label="날짜 다시 선택" title="날짜 다시 선택"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
-    <div class="fsteps" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="fsteps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
     <span class="flowloc" id="step3Loc">여행지</span>
   </header>
+  <p class="flowcue">절반 왔어요!</p>
   <div class="flowbody">
-    <div class="flowhead"><h2>누구와, 어떤 분위기로?</h2></div>
-    <section class="s3block">
-      <h3>몇 명 가시나요?</h3>
-      <p class="s3sub">가장 가까운 인원을 빠르게 고를 수도 있어요</p>
-      <div class="pcount">
+    <div class="flowhead"><h2>몇 명 가시나요?</h2><p class="flowsum" id="peopleSummary" aria-live="polite">2명이 함께 떠나요</p></div>
+    <section class="s3block peoplepick">
+      <div class="pcount big">
         <button type="button" data-act="s3people" data-d="-1" aria-label="인원 줄이기">−</button>
-        <b id="s3PeopleNum">2</b><span>명</span>
+        <b id="s3PeopleNum" aria-live="polite">2</b><span>명</span>
         <button type="button" data-act="s3people" data-d="1" aria-label="인원 늘리기">＋</button>
       </div>
-      <div class="quickchips" id="s3PeopleChips">
-        <button type="button" class="qchip" data-act="pchip" data-n="1" data-k="solo">혼자</button>
-        <button type="button" class="qchip" data-act="pchip" data-n="2" data-k="duo">둘이</button>
-        <button type="button" class="qchip" data-act="pchip" data-n="3" data-k="group">셋~넷</button>
-        <button type="button" class="qchip" data-act="pchip" data-n="6" data-k="team">단체</button>
-      </div>
     </section>
+  </div>
+  <div class="flow-bottom">
+    <button type="button" class="main" id="peopleNext" data-act="toStep4">다음</button>
+  </div>
+</section>
+
+<!-- ═══════════ STEP 4: 숙소 위치 ═══════════ -->
+<section id="step4" class="view flow" data-step="4" hidden>
+  <header class="flowtop">
+    <button type="button" class="faback" data-act="backStep3" aria-label="인원 다시 선택" title="인원 다시 선택"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="fsteps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <span class="flowloc" id="step4Loc">여행지</span>
+  </header>
+  <p class="flowcue">조금만 더요!</p>
+  <div class="flowbody">
+    <div class="flowhead"><h2>숙소는 어디에 있나요?</h2><p class="flowsum" id="staySummary" aria-live="polite">숙소 이름이나 지역을 검색해 보세요</p></div>
+    <form id="stayForm" class="staybar" autocomplete="off" role="search">
+      <svg class="sic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      <input id="stayQ" type="search" enterkeyhint="search" maxlength="40" placeholder="예: 성수 호텔, 포포인츠, 강릉 숙소" aria-label="숙소 검색">
+      <button type="submit" class="sbtn" aria-label="숙소 검색">→</button>
+    </form>
+    <div id="stayResults" class="staylist" role="listbox" aria-label="숙소 검색 결과"></div>
+    <button type="button" class="staynone" id="stayNoneBtn" data-act="stayNone" aria-pressed="false">
+      <span class="sn-ic">🏕️</span>
+      <span class="sn-tx"><b>아직 없어요</b><small>숙소를 정하지 않았어요 · 숙소 없이 일정을 짜 드릴게요</small></span>
+      <span class="sn-ck">✓</span>
+    </button>
+  </div>
+  <div class="flow-bottom">
+    <button type="button" class="main" id="stayNext" data-act="toStep5" disabled>다음</button>
+  </div>
+</section>
+
+<!-- ═══════════ STEP 5: 여행 분위기 ═══════════ -->
+<section id="step5" class="view flow" data-step="5" hidden>
+  <header class="flowtop">
+    <button type="button" class="faback" data-act="backStep4" aria-label="숙소 다시 선택" title="숙소 다시 선택"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <div class="fsteps" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <span class="flowloc" id="step5Loc">여행지</span>
+  </header>
+  <p class="flowcue">거의 다 왔어요!</p>
+  <div class="flowbody">
+    <div class="flowhead"><h2>어떤 분위기의 여행인가요?</h2><p class="flowsum" id="vibeSummary" aria-live="polite">여러 개 고를 수 있어요 · 고르지 않으면 전체 인기순으로 보여드려요</p></div>
     <section class="s3block">
-      <h3>어떤 분위기를 원하세요?</h3>
-      <p class="s3sub">여러 개 고를 수 있어요 · 고르지 않으면 전체 인기순으로 보여드려요</p>
       <div class="vibes" id="vibeChips" role="group" aria-label="여행 분위기"></div>
     </section>
   </div>
@@ -438,16 +514,17 @@ em::after{content:"";position:absolute;left:0;top:54%;height:1.5px;width:0;backg
   </div>
 </section>
 
-<!-- ═══════════ STEP 4: 메인 (탐색·코스·경비·준비물) ═══════════ -->
+<!-- ═══════════ STEP 6: 메인 (탐색·코스·경비·준비물) ═══════════ -->
 <section id="main" class="view tabbed" hidden>
   <header class="topbar" id="topbar">
-    <button class="back" data-act="editCond" aria-label="이전 단계(인원·분위기)로" title="조건 바꾸기"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <button class="back" data-act="editCond" aria-label="이전 단계(분위기)로" title="조건 바꾸기"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
     <div class="loc"><b id="locName">여행지</b><small id="locMeta"></small></div>
     <button class="sharebtn" data-act="share">공유</button>
   </header>
   <div class="tripbar" id="tripbar">
     <div class="trip-scroll">
       <button type="button" class="pill condpill" id="condPill" data-act="editCond" title="인원·분위기 조건 바꾸기">⚙️ 조건 바꾸기</button>
+      <button type="button" class="pill staypill" id="stayPill" data-act="editStay" title="숙소 바꾸기" hidden></button>
       <div id="durSeg" role="group" aria-label="여행 기간" style="display:contents"></div>
       <label class="datepill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M8 2v4M16 2v4M3 9h18"/></svg><input type="date" id="startDate" aria-label="출발 날짜"></label>
       <span id="seasonHint" class="seasonhint"></span>
@@ -538,7 +615,7 @@ em::after{content:"";position:absolute;left:0;top:54%;height:1.5px;width:0;backg
   </div>
 </div>
 
-<div id="flowLoading" hidden role="status" aria-live="polite"><div class="pulse"><div class="pdots"><i></i><i></i><i></i></div><p>추천 명소를 고르고 있어요</p></div></div>
+<div id="flowLoading" hidden role="status" aria-live="polite"><div class="pulse"><div class="pdots"><i></i><i></i><i></i></div><p>딱 맞는 코스를 고르고 있어요…</p><small class="sub">거의 다 왔어요!</small></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="config.js"></script>
 <script src="integrations.js"></script>
@@ -697,7 +774,7 @@ function freshState() {
   return {
     v: 2, region: '', source: '', center: null, places: [], apiMessage: '',
     courseIdx: -1, courseId: '', edited: false, shared: false, sharedTitle: '', plan: [[]], day: 0, activeCat: 'all',
-    vibes: [],
+    vibes: [], stay: null, stayNone: false,
     trip: { days: 1, start: today(), people: 2, lodging: 'hotel', rates: r },
     check: null, checkSig: '',
   };
@@ -726,6 +803,8 @@ function normalizeState(raw) {
   s.day = clamp(+s.day || 0, 0, s.trip.days - 1);
   s.activeCat = CATKEYS.includes(s.activeCat) ? s.activeCat : 'all';
   s.vibes = Array.isArray(s.vibes) ? [...new Set(s.vibes.filter(id => VIBES.some(v => v.id === id)))] : [];
+  s.stay = (s.stay && typeof s.stay === 'object' && s.stay.n) ? { id: String(s.stay.id || s.stay.n).slice(0, 80), n: String(s.stay.n).slice(0, 60), addr: String(s.stay.addr || '').slice(0, 120), lat: +s.stay.lat || 0, lng: +s.stay.lng || 0, cat: String(s.stay.cat || '').slice(0, 60), src: String(s.stay.src || '').slice(0, 20) } : null;
+  s.stayNone = !s.stay && !!s.stayNone;
   s.courseId = typeof s.courseId === 'string' ? s.courseId.slice(0, 30) : '';
   if (!Array.isArray(s.check)) s.check = null;
   else s.check = s.check.map(x => Array.isArray(x) ? { t: String(x[0] || ''), d: x[1] ? 1 : 0, a: 'auto' } : { t: String(x.t || ''), d: x.d ? 1 : 0, a: x.a || '' }).filter(x => x.t);
@@ -794,44 +873,88 @@ const durTxt = m => m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ' ' + (m % 
 const hm = m => `${pad(Math.floor(m / 60) % 24)}:${pad(Math.round(m) % 60)}`;
 const cleanName = s => String(s || '').replace(/[,/]/g, ' ').trim();
 
-let kakaoMap = null, mapOverlays = [], mapToken = 0;
+let kakaoMap = null, mapOverlays = [], mapToken = 0, mapFit = null, mapResizeBound = false;
+function destroyMap() {
+  try { mapOverlays.forEach(o => o.setMap(null)); } catch (e) { }
+  mapOverlays = []; kakaoMap = null; mapFit = null; mapToken++;
+}
+function stayPoint() {
+  if (!S.stay || !(+S.stay.lat) || !(+S.stay.lng)) return null;
+  return { n: S.stay.n, lat: +S.stay.lat, lng: +S.stay.lng, lodge: true };
+}
+function fitMapBounds() {
+  const k = window.kakao;
+  if (!kakaoMap || !k || !k.maps || !mapFit || !mapFit.length) return;
+  try {
+    if (mapFit.length === 1) { kakaoMap.setCenter(mapFit[0]); kakaoMap.setLevel(4); return; }
+    const b = new k.maps.LatLngBounds();
+    mapFit.forEach(x => b.extend(x));
+    kakaoMap.setBounds(b, 46);
+  } catch (e) { }
+}
+function bindMapResize() {
+  if (mapResizeBound) return;
+  mapResizeBound = true;
+  const onResize = () => { if (!kakaoMap) return; try { kakaoMap.relayout(); fitMapBounds(); } catch (e) { } };
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', () => setTimeout(onResize, 260));
+  if (window.ResizeObserver) { try { new ResizeObserver(() => onResize()).observe($('#map')); } catch (e) { } }
+}
+/* 코스 지도: 매번 새로 그려서 탭·일차·코스 전환, 편집, 빈 일차 뒤 복귀, 리사이즈에서도 항상 타일·핀·경로가 보이게 */
 function drawMap(list) {
-  const box = $('#map'); if (!box || $('#courseDetail').hidden) return;
+  const det = $('#courseDetail');
+  const box = $('#map'); if (!box || !det || det.hidden) return;
   const token = ++mapToken;
-  const pts = list.filter(p => p.lat && p.lng);
+  const pts = (list || []).filter(p => p && p.lat && p.lng);
+  if (!pts.length) {
+    destroyMap();
+    box.classList.add('off');
+    box.innerHTML = '<div class="mapoff">지도에 표시할 장소가 아직 없어요.<br>아래에서 장소를 추가하면 지도에 경로가 그려져요.</div>';
+    return;
+  }
+  box.classList.add('off');
+  box.innerHTML = '<div class="mapoff"><span class="minidots"><i></i><i></i><i></i></span> 지도를 불러오는 중…</div>';
   (window.YJ && YJ.loadKakao ? YJ.loadKakao() : Promise.resolve(null)).then(k => {
     if (token !== mapToken) return;
     if (!k || !k.maps) {
-      kakaoMap = null; mapOverlays = []; box.classList.add('off');
+      destroyMap();
+      box.classList.add('off');
       box.innerHTML = '<div class="mapoff">🗺️ 지도를 불러오지 못했어요.<br>아래 타임라인에서 장소와 이동 정보를 확인할 수 있어요.</div>';
       return;
     }
-    box.classList.remove('off');
-    if (!kakaoMap) {
-      if (!pts.length) { box.classList.add('off'); box.innerHTML = '<div class="mapoff">지도에 표시할 장소가 아직 없어요.</div>'; return; }
-      box.innerHTML = '';
-      kakaoMap = new k.maps.Map(box, { center: new k.maps.LatLng(pts[0].lat, pts[0].lng), level: 5 });
-    } else {
-      if (!pts.length) { box.classList.add('off'); box.innerHTML = '<div class="mapoff">지도에 표시할 장소가 아직 없어요.</div>'; return; }
-      box.classList.remove('off');
+    try {
+      try { mapOverlays.forEach(o => o.setMap(null)); } catch (e) { }
+      mapOverlays = [];
+      box.innerHTML = ''; box.classList.remove('off');
+      const canvas = document.createElement('div'); canvas.className = 'mapcanvas'; box.append(canvas);
+      const stay = stayPoint();
+      const nearStay = !!(stay && hav(stay, pts[0]) <= 30);
+      kakaoMap = new k.maps.Map(canvas, { center: new k.maps.LatLng(pts[0].lat, pts[0].lng), level: 5 });
+      mapOverlays = [];
+      const route = nearStay ? [stay, ...pts] : pts;
+      const path = route.map(p => new k.maps.LatLng(p.lat, p.lng));
+      if (path.length > 1) {
+        mapOverlays.push(new k.maps.Polyline({ map: kakaoMap, path, strokeWeight: 9, strokeColor: '#ffffff', strokeOpacity: 0.9, strokeStyle: 'solid', zIndex: 2 }));
+        mapOverlays.push(new k.maps.Polyline({ map: kakaoMap, path, strokeWeight: 5, strokeColor: '#2f6bff', strokeOpacity: 0.95, strokeStyle: 'solid', zIndex: 3 }));
+      }
+      if (stay) {
+        mapOverlays.push(new k.maps.CustomOverlay({ map: kakaoMap, position: new k.maps.LatLng(stay.lat, stay.lng), yAnchor: 1.25, zIndex: 4, content: '<div class="pin pin-lodge">🏨 숙소</div>' }));
+      }
+      pts.forEach((p, i) => {
+        mapOverlays.push(new k.maps.CustomOverlay({ map: kakaoMap, position: new k.maps.LatLng(p.lat, p.lng), yAnchor: 1.25, zIndex: 5, content: `<div class="pin">${i + 1}</div>` }));
+      });
+      mapFit = path.slice();
+      const lg = document.createElement('div'); lg.className = 'maplegend';
+      lg.textContent = pts.length > 1 ? `이동 순서 1→${pts.length}` + (nearStay ? ' · 🏨 숙소에서 출발' : '') : (nearStay ? '🏨 숙소에서 출발' : `📍 ${pts[0].n || '장소'}`);
+      box.append(lg);
+      kakaoMap.relayout(); fitMapBounds();
+      requestAnimationFrame(() => { if (token === mapToken) { try { kakaoMap.relayout(); fitMapBounds(); } catch (e) { } } });
+      bindMapResize();
+    } catch (e) {
+      destroyMap();
+      box.classList.add('off');
+      box.innerHTML = '<div class="mapoff">🗺️ 지도를 표시하지 못했어요.<br>아래 타임라인에서 장소와 이동 정보를 확인할 수 있어요.</div>';
     }
-    mapOverlays.forEach(o => o.setMap(null)); mapOverlays = [];
-    list.forEach((p, i) => {
-      if (!p.lat || !p.lng) return;
-      mapOverlays.push(new k.maps.CustomOverlay({
-        map: kakaoMap, position: new k.maps.LatLng(p.lat, p.lng), yAnchor: 1.2, zIndex: 3,
-        content: `<div class="pin">${i + 1}</div>`,
-      }));
-    });
-    const path = pts.map(p => new k.maps.LatLng(p.lat, p.lng));
-    if (path.length > 1) {
-      mapOverlays.push(new k.maps.Polyline({ map: kakaoMap, path, strokeWeight: 4, strokeColor: '#2f6bff', strokeOpacity: 0.9, strokeStyle: 'solid' }));
-    }
-    if (path.length) {
-      const bounds = new k.maps.LatLngBounds(); path.forEach(x => bounds.extend(x));
-      kakaoMap.setBounds(bounds, 44);
-    }
-    kakaoMap.relayout();
   });
 }
 
@@ -848,6 +971,12 @@ function renderHome() {
     const vs = vibeLabel();
     cp.textContent = `👥 ${S.trip.people}명${vs.length ? ' ' + vs.map(v => v.e).join('') : ''} · 조건 바꾸기`;
     cp.title = '인원·분위기 조건 바꾸기' + (vs.length ? ` (${vs.map(v => v.l).join(', ')})` : '');
+  }
+  const sp = $('#stayPill');
+  if (sp) {
+    if (S.stay) { sp.hidden = false; sp.textContent = `🏨 ${S.stay.n}`; sp.title = `숙소: ${S.stay.n} · 바꾸기`; }
+    else if (S.stayNone) { sp.hidden = false; sp.textContent = '🏨 숙소 없음'; sp.title = '숙소 설정 바꾸기'; }
+    else { sp.hidden = true; sp.textContent = ''; }
   }
 }
 function vibeLabel() { return (S.vibes || []).map(id => VIBE_BY_ID(id)).filter(Boolean); }
@@ -1067,7 +1196,7 @@ function renderCourses() {
   }
   const hasPlan = S.plan.some(d => d.length);
   det.hidden = !(S.courseIdx >= 0 || hasPlan);
-  if (!det.hidden) renderDetail(); else { kakaoMap = null; }
+  if (!det.hidden) renderDetail(); else destroyMap();
 }
 function detailMeta() {
   const c = S.courseIdx >= 0 ? courses[S.courseIdx] : null;
@@ -1341,6 +1470,8 @@ function buildShareURL() {
     v: 2, r: S.region, ci: S.courseIdx, cid: S.courseId || '', ct: dm.title, d: S.day,
     t: { days: S.trip.days, start: S.trip.start, people: S.trip.people, lodging: S.trip.lodging, rates: { ...S.trip.rates } },
     vb: (S.vibes || []).slice(),
+    st: S.stay ? [S.stay.id, S.stay.n, S.stay.addr, S.stay.lat, S.stay.lng] : null,
+    sn: S.stayNone ? 1 : 0,
     k: (S.check || []).map(x => [x.t, x.d ? 1 : 0, x.a ? 1 : 0]),
     p: S.plan.map(day => day.map(p => [p.id, p.n, p.addr, p.img, p.lat, p.lng, p.cat])),
   };
@@ -1363,6 +1494,8 @@ function applyShare(str) {
   S.courseIdx = Number.isInteger(j.ci) && j.ci >= 0 && j.ci < 20 ? j.ci : -1;
   S.courseId = typeof j.cid === 'string' ? j.cid.slice(0, 30) : '';
   S.vibes = Array.isArray(j.vb) ? [...new Set(j.vb.filter(id => VIBES.some(v => v.id === id)))] : [];
+  S.stay = Array.isArray(j.st) && j.st[1] ? { id: String(j.st[0] || '').slice(0, 80), n: String(j.st[1]).slice(0, 60), addr: String(j.st[2] || '').slice(0, 120), lat: +j.st[3] || 0, lng: +j.st[4] || 0, cat: '', src: 'share' } : null;
+  S.stayNone = !S.stay && !!j.sn;
   S.sharedTitle = typeof j.ct === 'string' ? j.ct.slice(0, 40) : '';
   S.check = Array.isArray(j.k) ? j.k.map(x => ({ t: String(x[0] || '').slice(0, 40), d: x[1] ? 1 : 0, a: x[2] ? 'auto' : '' })).filter(x => x.t) : null;
   S.checkSig = S.check ? packSigOf(S.trip) : '';
@@ -1398,7 +1531,8 @@ async function nativeShare() {
 function goTab(n) {
   n = clamp(+n || 0, 0, 3);
   view.tab = n;
-  $('#home').hidden = true; $('#step2').hidden = true; $('#step3').hidden = true; $('#main').hidden = false;
+  ['#home', '#step2', '#step3', '#step4', '#step5'].forEach(s => { const el = $(s); if (el) el.hidden = true; });
+  $('#main').hidden = false;
   const tb = $('#tripbar'); if (tb) tb.hidden = n > 1;
   $$('#tabbar button').forEach((b, i) => b.classList.toggle('on', i === n));
   $$('.tabview').forEach((v, i) => { v.hidden = i !== n; });
@@ -1416,13 +1550,14 @@ function replayHomeIntro() {
   home.classList.remove('enter'); void home.offsetWidth; home.classList.add('enter');
 }
 function showHome() {
-  $('#main').hidden = true; $('#step2').hidden = true; $('#step3').hidden = true; $('#home').hidden = false;
+  ['#main', '#step5', '#step4', '#step3', '#step2'].forEach(s => { const el = $(s); if (el) el.hidden = true; });
+  $('#home').hidden = false;
   const sg = $('#suggest'); if (sg) { sg.hidden = true; sg.innerHTML = ''; }
   window.scrollTo({ top: 0, behavior: 'auto' });
   renderHome(); replayHomeIntro();
 }
 function goHome() {
-  const cur = ['#main', '#step3', '#step2'].map(s => $(s)).find(el => el && !el.hidden);
+  const cur = ['#main', '#step5', '#step4', '#step3', '#step2'].map(s => $(s)).find(el => el && !el.hidden);
   $('#q').value = '';
   if (location.hash.startsWith('#share=')) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { } }
   if (!cur) { showHome(); return; }
@@ -1499,7 +1634,7 @@ function switchView(fromSel, toSel, dir, after) {
   const to = $(toSel);
   const finish = () => {
     if (token !== navToken) return;
-    ['#home', '#step2', '#step3', '#main'].forEach(s => { const el = $(s); if (el) el.hidden = (s !== toSel); });
+    ['#home', '#step2', '#step3', '#step4', '#step5', '#main'].forEach(s => { const el = $(s); if (el) el.hidden = (s !== toSel); });
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (after) after();
     if (!REDUCE) anim(to, [{ opacity: 0, transform: `translateX(${(dir || 1) * 26}px)` }, { opacity: 1, transform: 'none' }], { duration: 320, easing: EASE });
@@ -1679,7 +1814,7 @@ function updateCalUI() {
 }
 function renderStep2(fresh) {
   $('#step2Loc').textContent = S.region || '여행지';
-  markSteps($('#step2'));
+  markSteps($('#step2')); playCue($('#step2'));
   const sc = $('#calScroll');
   const base = parseYmd(today());
   const bKey = `${base.getFullYear()}-${base.getMonth()}`;
@@ -1733,13 +1868,17 @@ function backToStep2() {
   switchView('#step3', '#step2', -1, () => renderStep2(false));
 }
 
-/* ───── Step3: 인원 · 분위기 ───── */
-const PEOPLE_CHIPS = [{ k: 'solo', l: '혼자', n: 1 }, { k: 'duo', l: '둘이', n: 2 }, { k: 'group', l: '셋~넷', n: 3 }, { k: 'team', l: '단체', n: 6 }];
-const peopleChipOf = n => n <= 1 ? 'solo' : n === 2 ? 'duo' : n <= 4 ? 'group' : 'team';
+/* ───── 단계 전환 큐 문구 ───── */
+function playCue(sec) {
+  const c = sec && $('.flowcue', sec); if (!c) return;
+  c.classList.remove('anim'); void c.offsetWidth; c.classList.add('anim');
+}
+function flowLocText() { return [S.region, durLabel(S.trip.days)].filter(Boolean).join(' · '); }
+
+/* ───── Step3: 인원 ───── */
 function renderPeople() {
   const b = $('#s3PeopleNum'); if (b) b.textContent = S.trip.people;
-  const chip = peopleChipOf(S.trip.people);
-  $$('#s3PeopleChips .qchip').forEach(el => el.classList.toggle('on', el.dataset.k === chip));
+  const sum = $('#peopleSummary'); if (sum) sum.textContent = S.trip.people === 1 ? '혼자 조용히 떠나요' : `${S.trip.people}명이 함께 떠나요`;
   const dec = document.querySelector('[data-act="s3people"][data-d="-1"]'), inc = document.querySelector('[data-act="s3people"][data-d="1"]');
   if (dec) dec.disabled = S.trip.people <= 1;
   if (inc) inc.disabled = S.trip.people >= 10;
@@ -1751,12 +1890,136 @@ function changePeople(n, pop) {
   renderPeople(); renderHome();
   if (pop && !REDUCE) { const b = $('#s3PeopleNum'); if (b) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); } }
 }
+function renderStep3() {
+  $('#step3Loc').textContent = flowLocText();
+  markSteps($('#step3')); playCue($('#step3'));
+  renderPeople();
+}
+
+/* ───── Step4: 숙소 위치 ───── */
+let staySeq = 0, stayTimer = null, stayResults = [], stayMsg = '', stayLoading = false;
+const STAY_RE = /호텔|리조트|펜션|모텔|게스트|호스텔|숙소|스테이|민박|콘도|글램핑|캠핑|풀빌라|빌라/;
+const LODGE_CAT_RE = /숙박|호텔|리조트|펜션|모텔|게스트|민박|호스텔|콘도|stay/i;
+const stayKey = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+function normStay(it) {
+  if (!it || !it.n) return null;
+  const lat = +it.lat, lng = +it.lng;
+  if (!isFinite(lat) || !isFinite(lng) || !lat || !lng) return null;
+  return { id: String(it.id || it.n).slice(0, 80), n: String(it.n).replace(/\s+/g, ' ').trim().slice(0, 60), addr: String(it.addr || '').trim().slice(0, 120), lat, lng, cat: String(it.cat || '').slice(0, 60), src: String(it.src || it.source || '').slice(0, 20) };
+}
+function rankStays(list) {
+  const scored = (list || []).map(normStay).filter(Boolean).map((it, i) => {
+    const s = (LODGE_CAT_RE.test(it.cat) ? 2 : 0) + (STAY_RE.test(it.n) ? 1 : 0);
+    return { it, i, s };
+  });
+  const anyLodge = scored.some(x => x.s > 0);
+  const pool = anyLodge ? scored.filter(x => x.s > 0) : scored;
+  const seen = new Set(), out = [];
+  pool.sort((a, b) => b.s - a.s || a.i - b.i).forEach(x => {
+    const k = stayKey(x.it.n); if (!k || seen.has(k)) return;
+    seen.add(k); out.push(x.it);
+  });
+  return out.slice(0, 8);
+}
+function renderStayList(state) {
+  const box = $('#stayResults'); if (!box) return;
+  if (state === 'loading' || stayLoading) { box.innerHTML = '<div class="stayhint"><span class="minidots"><i></i><i></i><i></i></span> 숙소를 찾고 있어요…</div>'; return; }
+  const pickedKey = S.stay ? stayKey(S.stay.n) : '';
+  const shown = stayResults.map((it, i) => ({ it, i }));
+  if (S.stay && pickedKey && !stayResults.some(it => stayKey(it.n) === pickedKey)) shown.unshift({ it: S.stay, i: -1 });
+  if (!shown.length) {
+    box.innerHTML = `<div class="stayhint">${esc(stayMsg || "검색 결과가 없어요. 다른 이름이나 지역으로 검색하거나 아래 ‘아직 없어요’를 골라 주세요.")}</div>`;
+    return;
+  }
+  box.innerHTML = shown.map(({ it, i }, n) => {
+    const on = !!pickedKey && stayKey(it.n) === pickedKey;
+    return `<button type="button" class="stay-item ${on ? 'on' : ''}" style="--i:${Math.min(n, 7)}" data-act="staypick" data-i="${i}" role="option" aria-selected="${on}">
+      <span class="sug-ic">🏨</span>
+      <span class="sug-tx"><b>${esc(it.n)}</b><small>${esc(it.addr || (it.cat ? String(it.cat).split(' > ').pop() : '숙소'))}</small></span>
+      <span class="sug-tag">${on ? '선택됨 ✓' : '선택'}</span>
+    </button>`;
+  }).join('');
+}
+function renderStep4UI() {
+  const sum = $('#staySummary');
+  if (sum) {
+    sum.classList.toggle('on', !!(S.stay || S.stayNone));
+    sum.textContent = S.stay ? `🏨 ${S.stay.n}` : (S.stayNone ? '숙소 없이 일정을 짜 드릴게요' : '숙소 이름이나 지역을 검색해 보세요');
+  }
+  const nb = $('#stayNoneBtn');
+  if (nb) { nb.classList.toggle('on', !!S.stayNone); nb.setAttribute('aria-pressed', String(!!S.stayNone)); }
+  const nx = $('#stayNext'); if (nx) nx.disabled = !(S.stay || S.stayNone);
+  renderStayList();
+}
+function renderStep4() {
+  $('#step4Loc').textContent = flowLocText();
+  markSteps($('#step4')); playCue($('#step4'));
+  renderStep4UI();
+  if (!stayResults.length && !S.stay && S.region) fetchStays(S.region, true);
+}
+async function fetchStays(q, near) {
+  q = String(q || '').trim(); if (!q) return;
+  const seq = ++staySeq;
+  stayMsg = ''; stayLoading = true;
+  renderStayList('loading');
+  let items = [];
+  try {
+    if (!near) {
+      if (window.YJ && YJ.searchPlaces) items = rankStays(await YJ.searchPlaces(q));
+      if (!items.length) {
+        const r = await fetch('/api/tour?mode=stay&q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } }).then(x => x.json()).catch(() => null);
+        if (r && Array.isArray(r.items)) items = rankStays(r.items);
+        if (r && !items.length && r.message) stayMsg = r.message;
+      }
+    } else {
+      const r = await fetch('/api/tour?mode=stay&q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } }).then(x => x.json()).catch(() => null);
+      if (r && Array.isArray(r.items)) items = rankStays(r.items);
+      if (!items.length && window.YJ && YJ.searchPlaces) items = rankStays(await YJ.searchPlaces(q + ' 숙소'));
+    }
+  } catch (e) { items = []; }
+  if (seq !== staySeq) return;
+  stayLoading = false;
+  stayResults = items;
+  renderStayList();
+  renderStep4UI();
+}
+function onStayInput() {
+  const q = $('#stayQ').value.trim();
+  clearTimeout(stayTimer);
+  if (!q) { if (S.region) fetchStays(S.region, true); return; }
+  if (q.length < 2) return;
+  stayTimer = setTimeout(() => fetchStays(q, false), 300);
+}
+function pickStay(i) {
+  if (i < 0) return;
+  const it = stayResults[i]; if (!it) return;
+  S.stay = { id: it.id, n: it.n, addr: it.addr, lat: +it.lat, lng: +it.lng, cat: it.cat || '', src: it.src || '' };
+  S.stayNone = false;
+  save(); renderStep4UI(); renderHome();
+  toast(`${it.n} 숙소로 선택했어요`);
+}
+function chooseNoStay() {
+  S.stay = null; S.stayNone = true;
+  save(); renderStep4UI(); renderHome();
+  toast('숙소 없이 일정을 짜 드릴게요');
+}
+function toStep4() { switchView('#step3', '#step4', 1, () => renderStep4()); }
+function toStep5() {
+  if (!S.stay && !S.stayNone) { toast('숙소를 고르거나 ‘아직 없어요’를 선택해 주세요'); return; }
+  switchView('#step4', '#step5', 1, () => renderStep5());
+}
+function backToStep3() { switchView('#step4', '#step3', -1, () => renderStep3()); }
+function backToStep4() { switchView('#step5', '#step4', -1, () => renderStep4()); }
+
+/* ───── Step5: 여행 분위기 ───── */
 function renderVibes() {
   const box = $('#vibeChips'); if (!box) return;
   box.innerHTML = VIBES.map(v => {
     const on = S.vibes.includes(v.id);
     return `<button type="button" class="vibe ${on ? 'on' : ''}" data-act="vibe" data-id="${v.id}" aria-pressed="${on}"><i>${v.e}</i>${esc(v.l)}</button>`;
   }).join('');
+  const vs = $('#vibeSummary');
+  if (vs) vs.textContent = S.vibes.length ? `${S.vibes.length}개 선택됨 · 마음에 드는 만큼 골라 주세요` : '여러 개 고를 수 있어요 · 고르지 않으면 전체 인기순으로 보여드려요';
 }
 function toggleVibe(id) {
   if (!VIBE_BY_ID(id)) return;
@@ -1766,13 +2029,13 @@ function toggleVibe(id) {
   renderVibes(); renderHome();
   if (i < 0 && !REDUCE) { const el = document.querySelector(`.vibe[data-id="${id}"]`); if (el) { el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 360); } }
 }
-function renderStep3() {
-  $('#step3Loc').textContent = [S.region, durLabel(S.trip.days)].filter(Boolean).join(' · ');
-  markSteps($('#step3'));
-  renderPeople();
+function renderStep5() {
+  $('#step5Loc').textContent = flowLocText();
+  markSteps($('#step5')); playCue($('#step5'));
   renderVibes();
 }
-function backToStep3() { switchView('#main', '#step3', -1, () => renderStep3()); }
+function editCond() { switchView('#main', '#step5', -1, () => renderStep5()); }
+function editStay() { switchView('#main', '#step4', -1, () => renderStep4()); }
 let flowBusy = false;
 function setFlowLoading(on) {
   const el = $('#flowLoading'); if (!el) return;
@@ -1800,7 +2063,7 @@ async function submitFlow() {
   if (r.ok) applyTourPayload(q, r.j);
   else { loadState = 'error'; loadError = (r.err && r.err.message) || '관광정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'; }
   view.tab = 0; pickerOpen = false;
-  switchView('#step3', '#main', 1, () => {
+  switchView('#step5', '#main', 1, () => {
     $('#tripbar').hidden = false;
     $$('#tabbar button').forEach((b, i) => b.classList.toggle('on', i === 0));
     $$('.tabview').forEach((v, i) => { v.hidden = i !== 0; });
@@ -1814,6 +2077,10 @@ function doSearch(raw) {
   bumpSearch(q);
   S.region = q; S.activeCat = 'all'; S.courseIdx = -1; S.courseId = ''; S.edited = false; S.shared = false; S.sharedTitle = '';
   S.vibes = []; S.trip.people = 2; S.trip.start = today(); S.trip.days = 1;
+  S.stay = null; S.stayNone = false;
+  stayResults = []; stayMsg = ''; stayLoading = false; staySeq++; clearTimeout(stayTimer);
+  const sq = $('#stayQ'); if (sq) sq.value = '';
+  const sr = $('#stayResults'); if (sr) sr.innerHTML = '';
   S.plan = [[]]; S.day = 0; pickerOpen = false;
   syncCheck();
   save();
@@ -1833,10 +2100,16 @@ document.addEventListener('click', e => {
   else if (a === 'daytrip') quickDaytrip();
   else if (a === 'calday') pickCalDay(el.dataset.d);
   else if (a === 'toStep3') nextFromStep2();
+  else if (a === 'toStep4') toStep4();
+  else if (a === 'toStep5') toStep5();
   else if (a === 'backStep2') backToStep2();
-  else if (a === 'backStep3' || a === 'editCond') backToStep3();
+  else if (a === 'backStep3') backToStep3();
+  else if (a === 'backStep4') backToStep4();
+  else if (a === 'editCond') editCond();
+  else if (a === 'editStay') editStay();
+  else if (a === 'stayNone') chooseNoStay();
+  else if (a === 'staypick') pickStay(+el.dataset.i);
   else if (a === 's3people') changePeople(S.trip.people + (+el.dataset.d), true);
-  else if (a === 'pchip') changePeople(+el.dataset.n, true);
   else if (a === 'vibe') toggleVibe(el.dataset.id);
   else if (a === 'submitFlow') submitFlow();
   else if (a === 'days') setDays(+el.dataset.d);
@@ -1867,6 +2140,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'q') { onSuggestInput(); return; }
+  if (t.id === 'stayQ') { onStayInput(); return; }
   if (t.dataset && t.dataset.rate) {
     const r = RATES.find(x => x.k === t.dataset.rate); if (!r) return;
     const v = clamp(Math.round(+t.value || 0), r.min, r.max);
@@ -1888,6 +2162,13 @@ document.addEventListener('change', e => {
   }
 });
 $('#searchForm').addEventListener('submit', e => { e.preventDefault(); doSearch($('#q').value); });
+$('#stayForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = $('#stayQ').value.trim();
+  if (q.length < 2) { toast('숙소 이름이나 지역을 2글자 이상 입력해 주세요'); $('#stayQ').focus(); return; }
+  clearTimeout(stayTimer); fetchStays(q, false);
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+});
 $('#q').addEventListener('focus', () => { const v = $('#q').value.trim(); if (v) renderSuggest(v); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Escape') { hideSuggest(); $('#q').blur(); } });
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.hero')) hideSuggest(); });

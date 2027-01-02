@@ -350,12 +350,56 @@ async function suggest(q, res) {
   }
 }
 
+/* 숙소 검색: GET /api/tour?mode=stay&q=성수 호텔
+ * 1) searchKeyword2 결과 중 contentTypeId 32(숙박) 우선, 없으면 숙박 키워드 이름으로 보조 필터
+ * 2) 지역명이면 그 중심 주변의 숙박(locationBasedList2 contentTypeId=32)도 합쳐 “주변 숙소” 목록 제공
+ * -> { ok, q, items:[{id,n,addr,img,lat,lng,cat:'stay',mapUrl}], source, total, message? } */
+async function stay(q, res) {
+  if (!q) return send(res, 400, { ok: false, q, items: [], source: 'error', message: '숙소 이름이나 지역을 입력해 주세요.' }, 'no-store');
+  if (!process.env.TOUR_API_KEY) return send(res, 200, { ok: true, q, items: [], source: 'none', total: 0, message: '숙소 검색을 지금은 사용할 수 없어요.' }, 'no-store');
+  const LODGE_NAME = /호텔|리조트|펜션|모텔|게스트하우스|게스트|호스텔|숙소|스테이|민박|콘도|글램핑|캠핑|풀빌라|빌라/;
+  const out = [], seenN = new Set(), seenId = new Set();
+  const add = (x, cat) => {
+    const p = norm(x, cat || 'stay');
+    if (!p) return;
+    const nk = p.n.replace(/\s+/g, '');
+    if (!nk || seenN.has(nk) || seenId.has(p.id)) return;
+    seenN.add(nk); seenId.add(p.id); out.push(p);
+  };
+  try {
+    const kw = await callTour('searchKeyword2', { keyword: q, numOfRows: 30, arrange: 'Q' }).catch(() => ({ items: [] }));
+    let hits = kw.items.filter(x => String(x.contenttypeid) === '32');
+    if (!hits.length) hits = kw.items.filter(x => LODGE_NAME.test(String(x.title || '').replace(/<[^>]*>/g, '')));
+    hits.forEach(x => add(x));
+    if (out.length < 6) {
+      const areaQ = q.replace(new RegExp(LODGE_NAME.source, 'g'), ' ').replace(/\s+/g, ' ').trim();
+      if (areaQ) {
+        const c = await resolveCenter(areaQ).catch(() => null);
+        if (c) {
+          const near = await callTour('locationBasedList2', { mapX: c.lng, mapY: c.lat, radius: Math.min(c.radius || 3000, 5000), contentTypeId: '32', arrange: 'Q', numOfRows: 24 }).catch(() => ({ items: [] }));
+          near.items.forEach(x => add(x));
+        }
+      }
+    }
+    out.sort(rank);
+    const items = finish(out).slice(0, 12);
+    const payload = { ok: true, q, items, source: 'tourapi', total: items.length };
+    if (!items.length) payload.message = `'${q}'로는 숙소를 찾지 못했어요. 다른 이름이나 지역으로 검색하거나 ‘아직 없어요’를 골라 주세요.`;
+    return send(res, 200, payload, items.length ? 'public, s-maxage=3600, stale-while-revalidate=86400' : 'public, s-maxage=300');
+  } catch (e) {
+    console.error('[tour] stay error', e && e.message);
+    const items = finish(out).slice(0, 12);
+    return send(res, 200, { ok: true, q, items, source: items.length ? 'tourapi' : 'error', total: items.length, message: items.length ? undefined : '숙소 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' }, 'no-store');
+  }
+}
+
 module.exports = async (req, res) => {
   const query = req.query || {};
   if (query.city != null && query.spot != null && query.q == null) return legacy(req, res);
 
   const q = String(query.q || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (query.mode === 'suggest') return suggest(q, res);
+  if (query.mode === 'stay') return stay(q, res);
   const cat = String(query.cat || 'all').toLowerCase();
   if (!q) return send(res, 400, { ok: false, items: [], source: 'error', region: '', message: '어디로 떠나고 싶으신가요? 동·구·시 이름을 입력해 주세요.', center: null, counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 });
   if (!CATS.includes(cat) && cat !== 'all') return send(res, 400, { ok: false, items: [], source: 'error', region: q, message: '지원하지 않는 카테고리예요.', center: null, counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 });
