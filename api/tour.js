@@ -352,33 +352,38 @@ async function suggest(q, res) {
  * 1) searchKeyword2 결과 중 contentTypeId 32(숙박) 우선, 없으면 숙박 키워드 이름으로 보조 필터
  * 2) 지역명이면 그 중심 주변의 숙박(locationBasedList2 contentTypeId=32)도 합쳐 “주변 숙소” 목록 제공
  * -> { ok, q, items:[{id,n,addr,img,lat,lng,cat:'stay',mapUrl}], source, total, message? } */
-async function stay(q, res) {
+async function stay(q, res, pxLat, pxLng) {
   if (!q) return send(res, 400, { ok: false, q, items: [], source: 'error', message: '숙소 이름이나 지역을 입력해 주세요.' }, 'no-store');
   if (!process.env.TOUR_API_KEY) return send(res, 200, { ok: true, q, items: [], source: 'none', total: 0, message: '숙소 검색을 지금은 사용할 수 없어요.' }, 'no-store');
   const LODGE_NAME = /호텔|리조트|펜션|모텔|게스트하우스|게스트|호스텔|숙소|스테이|민박|콘도|글램핑|캠핑|풀빌라|빌라/;
-  const out = [], seenN = new Set(), seenId = new Set();
+  const out = [], seenMap = new Map(), seenId = new Set();
   try {
+    const hasCenter = isFinite(pxLat) && isFinite(pxLng) && pxLat > 33 && pxLat < 39 && pxLng > 124 && pxLng < 132;
     const areaQ = q.replace(new RegExp(LODGE_NAME.source, 'g'), ' ').replace(/\s+/g, ' ').trim();
     let c = areaQ ? await resolveCenter(areaQ).catch(() => null) : null;
-    /* TourAPI 키워드 검색은 상호명에도 느슨한 결과를 주므로, 중심 좌표가 실제 areaQ를 포함한 주소에서 나온 경우만 지역 중심으로 인정 */
+    /* TourAPI 키워드 검색은 상호명에도 느슨한 결과를 주므로, 중심 좌표가 실제 areaQ를 포함한 주소·이름에서 나온 경우만 지역 중심으로 인정 */
     if (c) {
       const toks = areaQ.split(/\s+/).filter(Boolean);
       const texts = (c.texts && c.texts.length ? c.texts.join(' ') : String(c.sample || ''));
       if (!toks.some(t => texts.includes(t))) c = null;
     }
     const areaKey = c && c.areaKey ? c.areaKey : '';
+    let prox = false;
     const add = x => {
       const p = norm(x, 'stay');
       if (!p) return;
       const nk = p.n.replace(/\s+/g, '');
-      if (!nk || seenN.has(nk) || seenId.has(p.id)) return;
-      p._hit = !!areaKey && (p.addr + ' ' + p.n).replace(/\s+/g, '').includes(areaKey);
-      seenN.add(nk); seenId.add(p.id); out.push(p);
+      if (!nk) return;
+      const hit = prox || (!!areaKey && (p.addr + ' ' + p.n).replace(/\s+/g, '').includes(areaKey));
+      if (seenMap.has(nk)) { const prev = seenMap.get(nk); if (hit) prev._hit = true; return; }
+      if (seenId.has(p.id)) return;
+      p._hit = hit;
+      seenMap.set(nk, p); seenId.add(p.id); out.push(p);
     };
     const kw = await callTour('searchKeyword2', { keyword: q, numOfRows: 30, arrange: 'Q' }).catch(() => ({ items: [] }));
     let kwItems = kw.items;
     /* 지역 중심을 못 찾은 경우(상호명 검색 등): 입력어가 이름·주소에 실제로 들어간 것만 남김 */
-    if (!c && areaQ) {
+    if (!c && areaQ && !hasCenter) {
       const needle = areaQ.replace(/\s+/g, '');
       const toks = areaQ.split(/\s+/).filter(t => t.length >= 2);
       kwItems = kwItems.filter(x => {
@@ -392,6 +397,12 @@ async function stay(q, res) {
     if (c) {
       const near = await callTour('locationBasedList2', { mapX: c.lng, mapY: c.lat, radius: Math.min(c.radius || 3000, 5000), contentTypeId: '32', arrange: 'Q', numOfRows: 24 }).catch(() => ({ items: [] }));
       near.items.forEach(add);
+    }
+    /* 여행 지역 중심 좌표가 오면 그 주변 숙박을 우선(_hit)으로 합침 */
+    if (hasCenter) {
+      prox = true;
+      const nearHome = await callTour('locationBasedList2', { mapX: pxLng, mapY: pxLat, radius: 3000, contentTypeId: '32', arrange: 'Q', numOfRows: 24 }).catch(() => ({ items: [] }));
+      nearHome.items.forEach(add);
     }
     out.sort(rank);
     const items = finish(out).slice(0, 12);
@@ -411,7 +422,7 @@ module.exports = async (req, res) => {
 
   const q = String(query.q || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
   if (query.mode === 'suggest') return suggest(q, res);
-  if (query.mode === 'stay') return stay(q, res);
+  if (query.mode === 'stay') return stay(q, res, parseFloat(query.lat), parseFloat(query.lng));
   const cat = String(query.cat || 'all').toLowerCase();
   if (!q) return send(res, 400, { ok: false, items: [], source: 'error', region: '', message: '어디로 떠나고 싶으신가요? 동·구·시 이름을 입력해 주세요.', center: null, counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 });
   if (!CATS.includes(cat) && cat !== 'all') return send(res, 400, { ok: false, items: [], source: 'error', region: q, message: '지원하지 않는 카테고리예요.', center: null, counts: { spot: 0, food: 0, cafe: 0, play: 0 }, total: 0 });

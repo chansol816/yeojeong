@@ -1960,11 +1960,17 @@ function renderStep4() {
   renderStep4UI();
   if (!stayResults.length && !S.stay && S.region) fetchStays(S.region, true);
 }
+function stayApiUrl(q) {
+  let u = '/api/tour?mode=stay&q=' + encodeURIComponent(q);
+  const c = (prefetch && prefetch.data && prefetch.data.center) || S.center;
+  if (c && c.lat && c.lng) u += '&lat=' + (+c.lat).toFixed(5) + '&lng=' + (+c.lng).toFixed(5);
+  return u;
+}
 async function fetchStays(q, near) {
   q = String(q || '').trim(); if (!q) return;
   const seq = ++staySeq;
   stayMsg = ''; stayLoading = true; stayResults = []; renderStayList('loading');
-  const tourP = fetch('/api/tour?mode=stay&q=' + encodeURIComponent(q), { headers: { Accept: 'application/json' } })
+  const tourP = fetch(stayApiUrl(q), { headers: { Accept: 'application/json' } })
     .then(x => x.json()).then(j => (j && Array.isArray(j.items) ? j.items : [])).catch(() => []);
   const box = { tour: [], kakao: [] };
   const publish = () => {
