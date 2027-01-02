@@ -189,10 +189,8 @@ async function resolveCenter(q) {
     }
     let hits = items.filter(x => x && x.title && x.mapx && x.mapy && +x.mapx && +x.mapy);
     if (!hits.length) continue;
-    if (tokens.length > 1 || kw !== q) {
-      const strict = hits.filter(x => tokens.every(t => (x.addr1 || '').includes(t) || (x.title || '').includes(t)));
-      if (strict.length) hits = strict;
-    }
+    const strict = hits.filter(x => tokens.every(t => (x.addr1 || '').includes(t) || (x.title || '').includes(t)));
+    if (strict.length) hits = strict;
     const top = hits.slice(0, 5);
     const lat = median(top.map(x => +x.mapy));
     const lng = median(top.map(x => +x.mapx));
