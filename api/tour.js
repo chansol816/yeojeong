@@ -6,9 +6,14 @@
  *   - searchKeyword2: 키워드로 장소/지역 검색, arrange=O(제목순) / arrange=Q(수정일순) 확인
  *   - locationBasedList2: mapX/mapY/radius/contentTypeId 조회, arrange=Q=수정일순(최신 수정 우선)
  *   - 카페 분류: cat1/cat2/cat3 파라미터는 KorService2에서 동작하지 않음(결과 0)
- *     → lclsSystm3=FD050100 (카페/전통찻집) 로 필터 (실측 46건, 성수동 반경 2km)
+ *     → lclsSystm2=FD05 (카페/찻집: FD050100 카페, FD050200 찻집, FD050300 기타음료점) 로 필터
+ *     (실측 2027-01-02: 성수동 반경 2.5km 52건. lclsSystm코드표에서 FD05=카페/찻집 확인)
+ *   - contentTypeId=39(음식점) 응답에는 카페(FD05xx)·제과(FD030100)도 섞여 들어오므로,
+ *     응답 항목의 lclsSystm3 코드 + 상호명 키워드로 카페를 판별해 cafe 버킷으로 옮긴다 (맛집에 카페 노출 방지)
  *   - arrange 에는 '인기순' 정렬이 없음 → 대표이미지 보유 + 최근 수정(arrange=Q) 기준으로 정렬
  *   - TourAPI 에는 진짜 '인기 점수' 필드가 없어, 이미지 유무·최신 수정일·중심 거리로 인기 프록시 점수 계산
+ *   - detailInfo2(반복정보): 유형 39(음식점/카페)는 실측 0건 → 호출하지 않음.
+ *     유형 12/14/15는 infoname/infotext(입장료·주차요금·행사내용 등), 유형 32(숙박)는 객실별 요금·기준인원이 온다.
  *
  * 응답 (신규):
  *   { ok, items:[{id,n,addr,img,lat,lng,cat,mapUrl}], source:'tourapi'|'fallback', message?,
@@ -17,8 +22,8 @@
  *   - ?q=&cat=all|spot|food|cafe|play (신규)
  *   - ?city=&spot=&type=12|39 (구버전 호출) → 예전처럼 배열 [{n,img}, ...] 반환
  * 상세:
- *   - ?mode=detail&contentId=&contentTypeId= → { ok, common:{...}, images:[...], details:[{key,label,value}] }
- *     (detailCommon2 + detailIntro2 + detailImage2, KorService2 실측 파라미터 기준)
+ *   - ?mode=detail&contentId=&contentTypeId= → { ok, common:{...}, images:[...], details:[{key,label,value}], extraInfo:[{label,value}] }
+ *     (detailCommon2 + detailIntro2 + detailImage2 + detailInfo2(39 제외), KorService2 실측 파라미터 기준)
  */
 const BASE = 'https://apis.data.go.kr/B551011/KorService2/';
 const CATS = ['spot', 'food', 'cafe', 'play'];
@@ -27,8 +32,9 @@ const TIMEOUT_MS = 11000;
 /* 카테고리별 조회 스펙 (contentTypeId: 12 명소, 39 맛집, 14/28/15 문화·레포츠·축제) */
 const SPEC = {
   spot: [{ cat: 'spot', p: { contentTypeId: '12', numOfRows: 24 } }],
-  food: [{ cat: 'food', p: { contentTypeId: '39', numOfRows: 24 } }],
-  cafe: [{ cat: 'cafe', p: { lclsSystm3: 'FD050100', numOfRows: 20 } }],
+  /* 39에는 카페가 섞여 오므로, 카페를 걷어내고도 맛집이 남도록 넉넉히 요청 */
+  food: [{ cat: 'food', p: { contentTypeId: '39', numOfRows: 50 } }],
+  cafe: [{ cat: 'cafe', p: { lclsSystm2: 'FD05', numOfRows: 24 } }],
   play: [
     { cat: 'play', p: { contentTypeId: '14', numOfRows: 14 } },
     { cat: 'play', p: { contentTypeId: '28', numOfRows: 8 } },
@@ -37,8 +43,8 @@ const SPEC = {
 };
 const ALL_SPEC = [
   { cat: 'spot', p: { contentTypeId: '12', numOfRows: 18 } },
-  { cat: 'food', p: { contentTypeId: '39', numOfRows: 18 } },
-  { cat: 'cafe', p: { lclsSystm3: 'FD050100', numOfRows: 14 } },
+  { cat: 'food', p: { contentTypeId: '39', numOfRows: 32 } },
+  { cat: 'cafe', p: { lclsSystm2: 'FD05', numOfRows: 18 } },
   { cat: 'play', p: { contentTypeId: '14', numOfRows: 10 } },
   { cat: 'play', p: { contentTypeId: '28', numOfRows: 6 } },
   { cat: 'play', p: { contentTypeId: '15', numOfRows: 6 } },
@@ -231,7 +237,28 @@ function norm(x, cat) {
     _mod: String(x.modifiedtime || ''),
     _dist: +x.dist || 0,
     _hit: false,
+    _lcls: String(x.lclsSystm3 || ''),
+    _cat3: String(x.cat3 || ''),
   };
+}
+
+/* 카페 판별 (2027-01-02 실측)
+ *  - lclsSystm2 FD05 = 카페/찻집 계열 (FD050100 카페, FD050200 찻집, FD050300 기타음료점)
+ *  - cat3 A05020900 = 카페/전통찻집 (구 분류)
+ *  - lclsSystm3 FD030100 = 제과(베이커리) → 카페·간식으로 분류
+ *  - 상호명 키워드: '커피콩 갈비'처럼 음식점 이름에 우연히 들어간 경우를 빼기 위해 음식 키워드 가드 */
+const CAFE_LCLS2 = /^FD05/;
+const BAKERY_LCLS3 = 'FD030100';
+const CAFE_NAME_RE = /(카페|caf[eé](?![a-z])|커피|coffee|로스터리|로스터스|로스터|roastery|roasters?|에스프레소|espresso|바리스타|barista|티하우스|티룸|찻집|찻방|말차|젤라또|gelato|마카롱|macaron|도넛|donut|크로플|croffle|와플|waffle|빙수|베이커리|bakery|베이킹|빵집|제과|블랑제리|boulangerie|파티세리|patisserie|케이크|cake|디저트|dessert|브런치|brunch)/i;
+const CAFE_STRONG_RE = /(카페|caf[eé](?![a-z])|베이커리|bakery|로스터|디저트|dessert|케이크|에스프레소|espresso)/i;
+const FOOD_NAME_RE = /(갈비|숯불|구이|삼겹|족발|보쌈|횟집|국밥|냉면|닭갈비|감자탕|곱창|대창|막창|매운탕|초밥|스시|라멘|우동|파스타|스테이크|쌈밥|한정식|분식|떡볶이|김밥|치킨|호프|포차|주점|꼼장어|장어|복국|추어탕|옹심이|칼국수|물회|식당|뷔페)/;
+function isCafeItem(p) {
+  const l = p._lcls || '';
+  if (CAFE_LCLS2.test(l) || p._cat3 === 'A05020900' || l === BAKERY_LCLS3) return true;
+  const t = p.n || '';
+  if (!CAFE_NAME_RE.test(t)) return false;
+  if (FOOD_NAME_RE.test(t) && !CAFE_STRONG_RE.test(t)) return false;
+  return true;
 }
 
 /* 인기 프록시 점수: 검색 지역 주소 우선 → 대표이미지 보유 → 최근 수정(arrange=Q) → 중심에서 가까운 순 */
@@ -243,7 +270,7 @@ function rank(a, b) {
 }
 
 function finish(list) {
-  return list.map(({ _mod, _dist, _hit, _name, ...p }) => p);
+  return list.map(({ _mod, _dist, _hit, _name, _lcls, _cat3, ...p }) => p);
 }
 function distM(lat1, lng1, lat2, lng2) {
   const R = 6371000, t = x => x * Math.PI / 180;
@@ -265,7 +292,11 @@ async function searchByQuery(q, cat) {
   const seenId = new Set(), seenName = new Set();
   const byCat = { spot: [], food: [], cafe: [], play: [] };
   const areaKey = center.areaKey || '';
-  for (const r of results) {
+  /* 같은 장소가 여러 조회에 걸리면 카페(cafe) → 명소 → 맛집 → 놀거리 순으로 먼저 잡는다.
+   * (맛집 조회(contentTypeId=39)에 섞여 온 카페는 절대 맛집으로 남지 않게) */
+  const PRIO = { cafe: 0, spot: 1, food: 2, play: 3 };
+  const ordered = results.slice().sort((a, b) => (PRIO[a.cat] !== undefined ? PRIO[a.cat] : 9) - (PRIO[b.cat] !== undefined ? PRIO[b.cat] : 9));
+  for (const r of ordered) {
     if (!r.items) continue;
     for (const raw of r.items) {
       const p = norm(raw, r.cat);
@@ -273,8 +304,12 @@ async function searchByQuery(q, cat) {
       const key = p.n.replace(/\s+/g, '');
       if (seenId.has(p.id) || seenName.has(key)) continue;
       seenId.add(p.id); seenName.add(key);
+      /* 맛집(contentTypeId=39) 결과에 섞여 들어온 카페·베이커리는 카페로 옮긴다 */
+      let bucket = r.cat;
+      if (bucket === 'food' && isCafeItem(p)) bucket = 'cafe';
+      p.cat = bucket;
       p._hit = !!areaKey && ((p.addr + ' ' + p.n).replace(/\s+/g, '').includes(areaKey));
-      byCat[r.cat].push(p);
+      byCat[bucket].push(p);
     }
   }
   const counts = { spot: 0, food: 0, cafe: 0, play: 0 };
@@ -282,7 +317,7 @@ async function searchByQuery(q, cat) {
     byCat[k].sort(rank);
     const lim = cat === 'all' ? LIMIT.all[k] : LIMIT.one;
     byCat[k] = byCat[k].slice(0, lim);
-    counts[k] = byCat[k].length;
+    if (cat === 'all' || cat === k) counts[k] = byCat[k].length;
   }
   let items;
   if (cat !== 'all') items = byCat[cat];
@@ -560,6 +595,64 @@ function detailFields(ctid, raw) {
   return out;
 }
 
+/* detailInfo2(반복정보) → 화면용 보조 정보 rows [{label,value}] (값이 없는 항목은 만들지 않는다)
+ *  - 유형 32(숙박): 객실별 기준/최대 인원·면적·비수기/성수기 최저요금(0이면 미표기)
+ *  - 그 외(12/14/15/28/38…): infoname/infotext 쌍 (입장료·주차요금·행사내용·안내서비스 등) */
+function fmtWon(n) {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',') + '원';
+}
+function feeNum(v) {
+  const n = parseInt(String(v == null ? '' : v).replace(/[^\d]/g, ''), 10);
+  return isFinite(n) && n > 0 ? n : 0;
+}
+function feeRange(arr) {
+  const s = arr.slice().sort((a, b) => a - b);
+  return s[0] === s[s.length - 1] ? fmtWon(s[0]) : `${fmtWon(s[0])}~${fmtWon(s[s.length - 1])}`;
+}
+function detailExtraInfo(ctid, items) {
+  const list = Array.isArray(items) ? items : [];
+  const out = [];
+  if (!list.length) return out;
+  if (String(ctid || '') === '32') {
+    const cap = 8;
+    let roomCount = 0;
+    for (const r of list) {
+      const title = cleanText(r && r.roomtitle);
+      if (!title) continue;
+      roomCount++;
+      if (out.length >= cap) continue;
+      const base = parseInt(r.roombasecount, 10) || 0;
+      const max = parseInt(r.roommaxcount, 10) || 0;
+      const s1 = parseFloat(r.roomsize1) || 0, s2 = parseFloat(r.roomsize2) || 0;
+      const size = s2 || s1;
+      const off = [feeNum(r.roomoffseasonminfee1), feeNum(r.roomoffseasonminfee2)].filter(Boolean);
+      const peak = [feeNum(r.roompeakseasonminfee1), feeNum(r.roompeakseasonminfee2)].filter(Boolean);
+      const parts = [title];
+      if (base) parts.push(`기준 ${base}인${max && max !== base ? `·최대 ${max}인` : ''}`);
+      if (size) parts.push(`${size}㎡`);
+      if (off.length) parts.push(`비수기 ${feeRange(off)}`);
+      if (peak.length) parts.push(`성수기 ${feeRange(peak)}`);
+      out.push({ label: '객실', value: parts.join(' · ').slice(0, 240) });
+    }
+    if (roomCount > cap) out.push({ label: '객실', value: `외 ${roomCount - cap}개 객실 더 있음` });
+    return out;
+  }
+  const map = new Map();
+  for (const x of list) {
+    const name = cleanText(x && x.infoname);
+    const text = cleanText(x && x.infotext);
+    if (!name || !text) continue;
+    if (!map.has(name)) {
+      if (map.size >= 8) continue;
+      map.set(name, []);
+    }
+    const arr = map.get(name);
+    if (!arr.includes(text)) arr.push(text);
+  }
+  for (const [name, arr] of map) out.push({ label: name.slice(0, 20), value: arr.join(' · ').slice(0, 600) });
+  return out;
+}
+
 async function detail(query, res) {
   const contentId = String(query.contentId || '').trim();
   const ctQuery = String(query.contentTypeId || query.ctid || '').trim();
@@ -570,11 +663,14 @@ async function detail(query, res) {
     const commonP = callTour('detailCommon2', { contentId, numOfRows: 10, pageNo: 1 });
     const imageP = callTour('detailImage2', { contentId, imageYN: 'Y', numOfRows: 12, pageNo: 1 }).catch(() => ({ items: [] }));
     const introP = ctQuery ? callTour('detailIntro2', { contentId, contentTypeId: ctQuery, numOfRows: 10, pageNo: 1 }).catch(() => ({ items: [] })) : null;
+    /* detailInfo2(반복정보): 39(음식점·카페)는 실측상 항상 0건이라 호출하지 않는다 */
+    const infoP = (ctQuery && ctQuery !== '39') ? callTour('detailInfo2', { contentId, contentTypeId: ctQuery, numOfRows: 20, pageNo: 1 }).catch(() => ({ items: [] })) : null;
     const commonRes = await commonP;
     const c0 = commonRes.items[0];
     if (!c0 || !c0.contentid) return send(res, 200, { ok: false, error: 'not_found', message: '관광공사에 등록된 상세 정보가 없어요.' }, 'public, s-maxage=300');
     const contentTypeId = String(ctQuery || c0.contenttypeid || '');
     const introRes = introP ? await introP : (contentTypeId ? await callTour('detailIntro2', { contentId, contentTypeId, numOfRows: 10, pageNo: 1 }).catch(() => ({ items: [] })) : { items: [] });
+    const infoRes = infoP ? await infoP : (contentTypeId && contentTypeId !== '39' ? await callTour('detailInfo2', { contentId, contentTypeId, numOfRows: 20, pageNo: 1 }).catch(() => ({ items: [] })) : { items: [] });
     const imageRes = await imageP;
     const common = detailCommon(c0, contentTypeId);
     const rawIntro = (introRes.items && introRes.items[0]) || null;
@@ -583,8 +679,9 @@ async function detail(query, res) {
       const raw = { ...rawIntro, eventperiod: detailPeriod(rawIntro.eventstartdate, rawIntro.eventenddate) };
       details = detailFields(contentTypeId, raw);
     }
+    const extraInfo = detailExtraInfo(contentTypeId, infoRes.items);
     const images = detailGallery(common.image, imageRes.items);
-    return send(res, 200, { ok: true, source: 'tourapi', common, images, details }, 'public, s-maxage=3600, stale-while-revalidate=86400');
+    return send(res, 200, { ok: true, source: 'tourapi', common, images, details, extraInfo }, 'public, s-maxage=3600, stale-while-revalidate=86400');
   } catch (e) {
     console.error('[tour] detail error', e && e.message);
     return send(res, 502, { ok: false, error: 'upstream', message: '상세 정보를 불러오지 못했어요. 잠시 후 다시 시도해 주세요.' }, 'no-store');

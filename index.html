@@ -466,13 +466,18 @@ html.ds-lock{overflow:hidden}
 .ds-over.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .ds-more{margin-top:6px;font-size:12.5px;font-weight:600;color:var(--acc-ink);padding:2px 0}
 .ds-note{font-size:12px;color:var(--mut2);line-height:1.55;background:var(--bg);border-radius:13px;padding:10px 12px;margin-top:12px}
+.ds-pricenote{margin-top:8px;padding:0 3px;font-size:12px;color:var(--mut2);line-height:1.5}
 .ds-skel .sk{height:44px;border-radius:12px;margin-bottom:8px;background:linear-gradient(90deg,var(--bg) 0,var(--line) 40%,var(--bg) 80%);background-size:520px 100%;animation:shimmer 1.25s linear infinite}
 .ds-skel .sk.tall{height:64px}
 .ds-skel .sk.line{height:12px;width:52%;border-radius:6px;margin:16px 0 12px}
-.ds-foot{flex:none;display:flex;gap:8px;padding:10px 16px calc(12px + var(--safe-b));border-top:1px solid var(--line);background:var(--card)}
+.ds-foot{flex:none;display:flex;flex-direction:column;gap:8px;padding:10px 16px calc(12px + var(--safe-b));border-top:1px solid var(--line);background:var(--card)}
+.ds-maplinks{display:flex;gap:8px}
+.ds-maplinks a{flex:1;min-width:0}
 .ds-foot a,.ds-foot button{display:flex;align-items:center;justify-content:center;gap:5px;border-radius:14px;padding:13px 10px;font-size:13.5px;font-weight:600;white-space:nowrap;transition:transform .15s var(--e),background .25s,color .25s}
-.ds-foot .kakao{flex:1.25;background:var(--acc-soft);color:var(--acc-ink)}
-.ds-foot .addcourse{flex:1;background:var(--bg);color:var(--ink)}
+.ds-foot .kakao{flex:1.3;background:var(--acc-soft);color:var(--acc-ink);font-size:12.5px;padding:11px 8px;letter-spacing:-.02em}
+.ds-foot .naver{flex:1;background:#e6f8ee;color:#0a7a3d;font-size:12.5px;padding:11px 8px;letter-spacing:-.02em}
+@media (prefers-color-scheme:dark){.ds-foot .naver{background:#123a22;color:#7fe0a0}}
+.ds-foot .addcourse{background:var(--bg);color:var(--ink)}
 .ds-foot .addcourse.on{background:var(--acc);color:#fff}
 .ds-foot a:active,.ds-foot button:active{transform:scale(.97)}
 </style>
@@ -718,6 +723,21 @@ const anim = (el, k, o) => { try { return el.animate(k, REDUCE ? { ...o, duratio
 
 const CAT = { spot: { l: '명소', e: '🏛️' }, food: { l: '맛집', e: '🍜' }, cafe: { l: '카페', e: '☕' }, play: { l: '놀거리', e: '🎡' } };
 const CATKEYS = ['spot', 'food', 'cafe', 'play'];
+/* 카페 판별 — api/tour.js 와 같은 기준 (응답·저장 데이터에 맛집으로 들어온 카페를 클라이언트에서도 카페로 바로잡음) */
+const CAFE_NAME_RE = /(카페|caf[eé](?![a-z])|커피|coffee|로스터리|로스터스|로스터|roastery|roasters?|에스프레소|espresso|바리스타|barista|티하우스|티룸|찻집|찻방|말차|젤라또|gelato|마카롱|macaron|도넛|donut|크로플|croffle|와플|waffle|빙수|베이커리|bakery|베이킹|빵집|제과|블랑제리|boulangerie|파티세리|patisserie|케이크|cake|디저트|dessert|브런치|brunch)/i;
+const CAFE_STRONG_RE = /(카페|caf[eé](?![a-z])|베이커리|bakery|로스터|디저트|dessert|케이크|에스프레소|espresso)/i;
+const FOOD_NAME_RE = /(갈비|숯불|구이|삼겹|족발|보쌈|횟집|국밥|냉면|닭갈비|감자탕|곱창|대창|막창|매운탕|초밥|스시|라멘|우동|파스타|스테이크|쌈밥|한정식|분식|떡볶이|김밥|치킨|호프|포차|주점|꼼장어|장어|복국|추어탕|옹심이|칼국수|물회|식당|뷔페)/;
+function isCafeName(n) {
+  const t = String(n || '');
+  if (!CAFE_NAME_RE.test(t)) return false;
+  if (FOOD_NAME_RE.test(t) && !CAFE_STRONG_RE.test(t)) return false;
+  return true;
+}
+function fixCafeCats(places) {
+  if (!Array.isArray(places)) return places;
+  places.forEach(p => { if (p && p.cat === 'food' && isCafeName(p.n)) p.cat = 'cafe'; });
+  return places;
+}
 const DURS = [{ d: 1, l: '당일치기' }, { d: 2, l: '1박 2일' }, { d: 3, l: '2박 3일' }, { d: 4, l: '3박 4일' }];
 const MAX_DAYS = 30;
 const durLabel = d => (DURS.find(x => x.d === d) || { l: `${d - 1}박 ${d}일` }).l;
@@ -880,7 +900,7 @@ function normalizeState(raw) {
   if (!LODGING[s.trip.lodging]) s.trip.lodging = 'hotel';
   if (!validDate(s.trip.start)) s.trip.start = today();
   RATES.forEach(r => { s.trip.rates[r.k] = clamp(+s.trip.rates[r.k] || 0, r.min, r.max); });
-  s.places = Array.isArray(s.places) ? s.places : [];
+  s.places = fixCafeCats(Array.isArray(s.places) ? s.places : []);
   s.plan = Array.from({ length: s.trip.days }, (_, i) => Array.isArray(s.plan && s.plan[i]) ? s.plan[i].filter(p => p && p.n).map(p => ({ id: String(p.id || p.n), n: String(p.n), addr: String(p.addr || ''), img: String(p.img || ''), lat: +p.lat || 0, lng: +p.lng || 0, cat: CAT[p.cat] ? p.cat : 'spot' })) : []);
   s.day = clamp(+s.day || 0, 0, s.trip.days - 1);
   s.activeCat = CATKEYS.includes(s.activeCat) ? s.activeCat : 'all';
@@ -1690,7 +1710,7 @@ function prefetchPlaces(q, force) {
 }
 function applyTourPayload(q, j) {
   S.region = q; S.source = j.source || 'tourapi';
-  S.places = Array.isArray(j.items) ? j.items : []; S.center = j.center || null; S.apiMessage = j.message || '';
+  S.places = fixCafeCats(Array.isArray(j.items) ? j.items : []); S.center = j.center || null; S.apiMessage = j.message || '';
   loadState = 'done'; loadError = '';
   save();
 }
@@ -2306,20 +2326,56 @@ function renderDetailHero(p, doc) {
     }, { passive: true });
   }
 }
+function detailExtraRows(doc) {
+  const src = Array.isArray(doc && doc.extraInfo) ? doc.extraInfo : [];
+  const out = [];
+  for (const x of src) {
+    if (!x) continue;
+    const label = String(x.label || '').trim();
+    const value = String(x.value || '').trim();
+    if (!label || !value) continue;
+    out.push({ key: 'extra_' + out.length, label, value });
+  }
+  return out;
+}
+const PRICE_TEXT_RE = /\d[\d,]*\s*원/;
+function detailPriceNote(ct, rows) {
+  const ctid = String(ct || '');
+  const allText = rows.map(r => String(r.label || '') + ' ' + String(r.value || '')).join('\n');
+  if (ctid === '39') {
+    return PRICE_TEXT_RE.test(allText) ? '' : '개별 메뉴 가격은 지도 앱에서 확인할 수 있어요.';
+  }
+  if (ctid === '12' || ctid === '14' || ctid === '28' || ctid === '15') {
+    const feeRows = rows.filter(r => /^(이용요금|입장료|티켓|관람료|요금)$/.test(String(r.label || '').trim()));
+    const feeText = feeRows.map(r => String(r.value || '')).join(' ').trim();
+    const note = '티켓·입장료는 지도 앱 또는 전화로 확인해 주세요.';
+    if (!feeText) return note;
+    if (PRICE_TEXT_RE.test(feeText)) return '';
+    if (/무료/.test(feeText) && !/(현장|전화|별도|직접)\s*문의|문의\s*요망|문의\s*바랍|상이하므로/.test(feeText)) return '';
+    return note;
+  }
+  return '';
+}
 function renderDetailBody(p, doc) {
   const c = doc.common || {};
   const details = Array.isArray(doc.details) ? doc.details : [];
+  const rows = [...details, ...detailExtraRows(doc)];
+  const ct = String(c.contentTypeId || p.ctid || '');
+  const priceNote = detailPriceNote(ct, rows);
   let h = detailHeaderHTML(p, doc);
-  if (details.length) {
-    h += `<div class="ds-sec"><h4>장소 정보</h4><div class="ds-list">` + details.map((d, i) =>
-      `<div class="ds-row ${i < 3 ? 'hot' : ''}" style="animation-delay:${Math.min(i, 8) * 35}ms"><span class="dk">${esc(d.label)}</span><div class="dv">${detailValueHTML(d.value)}</div></div>`).join('') + `</div></div>`;
+  if (rows.length) {
+    h += `<div class="ds-sec"><h4>장소 정보</h4><div class="ds-list">` + rows.map((d, i) =>
+      `<div class="ds-row ${i < 3 ? 'hot' : ''}" style="animation-delay:${Math.min(i, 8) * 35}ms"><span class="dk">${esc(d.label)}</span><div class="dv">${detailValueHTML(d.value)}</div></div>`).join('') + `</div>` +
+      (priceNote ? `<div class="ds-pricenote">${esc(priceNote)}</div>` : '') + `</div>`;
+  } else if (priceNote) {
+    h += `<div class="ds-pricenote">${esc(priceNote)}</div>`;
   }
   if (c.overview) {
     const long = c.overview.length > 150;
     h += `<div class="ds-sec"><h4>소개</h4><div class="ds-over ${long ? 'clamp' : ''}" id="dsOver">${esc(c.overview)}</div>` +
       (long ? `<button type="button" class="ds-more" data-act="toggleOver" id="dsMoreBtn">더 보기</button>` : '') + `</div>`;
   }
-  if (details.length < 2) h += `<div class="ds-note">일부 정보는 관광공사 데이터에 등록되어 있지 않아요.</div>`;
+  if (rows.length < 2) h += `<div class="ds-note">일부 정보는 관광공사 데이터에 등록되어 있지 않아요.</div>`;
   $('#dsBody').innerHTML = h;
 }
 function renderDetailError(p, err) {
@@ -2340,8 +2396,12 @@ function renderDetailFoot(p, doc) {
     ? `https://map.kakao.com/link/map/${encodeURIComponent(cleanName(title))},${lat},${lng}`
     : 'https://map.kakao.com/?q=' + encodeURIComponent([title, addr].filter(Boolean).join(' '));
   const inPlan = (S.plan[S.day] || []).some(x => x.id === p.id);
+  const naverHref = 'https://map.naver.com/p/search/' + encodeURIComponent([title, S.region].filter(Boolean).join(' ') || addr || title);
   $('#dsFoot').innerHTML =
-    `<a class="kakao" href="${esc(mapHref)}" target="_blank" rel="noopener">카카오맵에서 자세히 보기 →</a>` +
+    `<div class="ds-maplinks">` +
+      `<a class="kakao" href="${esc(mapHref)}" target="_blank" rel="noopener">카카오맵에서 자세히 보기 →</a>` +
+      `<a class="naver" href="${esc(naverHref)}" target="_blank" rel="noopener">네이버 지도 검색</a>` +
+    `</div>` +
     `<button type="button" class="addcourse ${inPlan ? 'on' : ''}" id="detailToggleBtn" data-act="detailToggle" aria-pressed="${inPlan}">${inPlan ? '담김 ✓' : '＋ 코스 담기'}</button>`;
 }
 function updateDetailToggle() {
