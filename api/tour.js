@@ -239,7 +239,13 @@ function rank(a, b) {
 }
 
 function finish(list) {
-  return list.map(({ _mod, _dist, _hit, ...p }) => p);
+  return list.map(({ _mod, _dist, _hit, _name, ...p }) => p);
+}
+function distM(lat1, lng1, lat2, lng2) {
+  const R = 6371000, t = x => x * Math.PI / 180;
+  const dLa = t(lat2 - lat1), dLo = t(lng2 - lng1);
+  const h = Math.sin(dLa / 2) ** 2 + Math.cos(t(lat1)) * Math.cos(t(lat2)) * Math.sin(dLo / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
 }
 
 async function searchByQuery(q, cat) {
@@ -368,6 +374,8 @@ async function stay(q, res, pxLat, pxLng) {
       if (!toks.some(t => texts.includes(t))) c = null;
     }
     const areaKey = c && c.areaKey ? c.areaKey : '';
+    const ref = hasCenter ? { lat: pxLat, lng: pxLng } : (c ? { lat: c.lat, lng: c.lng } : null);
+    const needle = q.replace(/\s+/g, '');
     let prox = false;
     const add = x => {
       const p = norm(x, 'stay');
@@ -378,6 +386,8 @@ async function stay(q, res, pxLat, pxLng) {
       if (seenMap.has(nk)) { const prev = seenMap.get(nk); if (hit) prev._hit = true; return; }
       if (seenId.has(p.id)) return;
       p._hit = hit;
+      p._name = needle.length >= 2 && nk.includes(needle);
+      if (ref) p._dist = distM(ref.lat, ref.lng, p.lat, p.lng);
       seenMap.set(nk, p); seenId.add(p.id); out.push(p);
     };
     const kw = await callTour('searchKeyword2', { keyword: q, numOfRows: 30, arrange: 'Q' }).catch(() => ({ items: [] }));
@@ -404,7 +414,7 @@ async function stay(q, res, pxLat, pxLng) {
       const nearHome = await callTour('locationBasedList2', { mapX: pxLng, mapY: pxLat, radius: 3000, contentTypeId: '32', arrange: 'Q', numOfRows: 24 }).catch(() => ({ items: [] }));
       nearHome.items.forEach(add);
     }
-    out.sort(rank);
+    out.sort((a, b) => (b._name ? 1 : 0) - (a._name ? 1 : 0) || (b._hit ? 1 : 0) - (a._hit ? 1 : 0) || (a._dist || 0) - (b._dist || 0) || (!!b.img - !!a.img) || (a._mod < b._mod ? 1 : -1));
     const items = finish(out).slice(0, 12);
     const payload = { ok: true, q, items, source: 'tourapi', total: items.length };
     if (!items.length) payload.message = `'${q}'로는 숙소를 찾지 못했어요. 다른 이름이나 지역으로 검색하거나 ‘아직 없어요’를 골라 주세요.`;
