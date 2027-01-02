@@ -361,7 +361,13 @@ async function stay(q, res) {
   const out = [], seenN = new Set(), seenId = new Set();
   try {
     const areaQ = q.replace(new RegExp(LODGE_NAME.source, 'g'), ' ').replace(/\s+/g, ' ').trim();
-    const c = areaQ ? await resolveCenter(areaQ).catch(() => null) : null;
+    let c = areaQ ? await resolveCenter(areaQ).catch(() => null) : null;
+    /* TourAPI 키워드 검색은 상호명에도 느슨한 결과를 주므로, 중심 좌표가 실제 areaQ를 포함한 주소에서 나온 경우만 지역 중심으로 인정 */
+    if (c) {
+      const toks = areaQ.split(/\s+/).filter(Boolean);
+      const sample = String(c.sample || '');
+      if (!toks.some(t => sample.includes(t))) c = null;
+    }
     const areaKey = c && c.areaKey ? c.areaKey : '';
     const add = x => {
       const p = norm(x, 'stay');
